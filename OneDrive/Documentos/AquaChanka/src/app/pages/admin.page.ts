@@ -104,7 +104,7 @@ export class AdminPage implements OnInit {
 
   /** El enlace abre WhatsApp; aquí se registra el aviso para evitar duplicados. */
   protected async notified(alert: AlertView): Promise<void> {
-    await this.run(alert.id, () => this.academy.registerWhatsappNotice({ alert, student: alert.student, destinatario: alert.student.apoderadoTelefono, tipo: 'INASISTENCIA' }),
+    await this.run(alert.id, () => this.academy.registerWhatsappNotice({ alert, student: alert.student, destinatario: alert.student.contactoTelefono, tipo: 'INASISTENCIA' }),
       'Aviso registrado. Verifica que el mensaje se haya enviado en WhatsApp.');
   }
 

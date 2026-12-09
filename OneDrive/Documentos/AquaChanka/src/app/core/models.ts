@@ -121,6 +121,8 @@ export interface ClaseDoc {
   piscina?: string;
   entrenadorId: string;
   entrenadorNombre?: string;
+  /** Ficha en la colección entrenadores (el entrenador puede no tener cuenta en la app). */
+  entrenadorFichaId?: string;
   diasSemana: string[];
   horaInicio: string;
   horaFin: string;
@@ -182,11 +184,22 @@ export interface HistorialCambioDoc {
   usuarioId: string;
   usuarioNombre: string;
   fechaHora: string;
-  entidad: 'alumno' | 'apoderado' | 'matricula' | 'pago' | 'asistencia';
+  entidad: 'alumno' | 'apoderado' | 'matricula' | 'pago' | 'asistencia' | 'clase' | 'entrenador';
   entidadId: string;
   alumnoId?: string;
   campo: string;
   valorAnterior?: unknown;
   valorNuevo?: unknown;
   descripcion: string;
+}
+
+/** Ficha de un entrenador. `usuarioId` solo si usa la app para tomar asistencia. */
+export interface EntrenadorDoc {
+  nombres: string;
+  apellidos: string;
+  dni: string;
+  telefono: string;
+  sedes: string[];
+  usuarioId: string;
+  activo: boolean;
 }

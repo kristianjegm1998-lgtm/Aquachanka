@@ -1,11 +1,13 @@
-<div class="mobile-page">
+<div class="mobile-page coach">
   @switch (step()) {
     @case ('classes') {
       <header class="hello">
-        <div><p class="muted">Hola,</p><h1>{{ greeting() }}</h1></div>
+        @if (auth.role() === 'ENTRENADOR') {<div><p class="muted">Hola,</p><h1>{{ greeting() }}</h1></div>}
+        @else {<div><p class="muted">Hola, {{ greeting() }}</p><h1>Asistencias</h1></div>}
         @if (auth.role() !== 'ENTRENADOR') {<a class="iconbtn" routerLink="/administracion" title="Ir al panel" aria-label="Ir al panel"><app-icon name="bell" [size]="19" /></a>}
       </header>
 
+      <div class="toolbar">
       <div class="week" role="group" aria-label="Elegir fecha">
         <button type="button" class="week-nav" (click)="shiftWeek(-7)" aria-label="Semana anterior"><app-icon name="chevronLeft" /></button>
         @for (day of week(); track day.value) {
@@ -20,19 +22,21 @@
         <app-icon name="pin" [size]="20" />
         <span class="sr-only">Sede</span>
         <select [ngModel]="sede()" (ngModelChange)="sede.set($event)" name="sede">
-          <option value="">Sede: todas mis sedes</option>
+          <option value="">{{ auth.role() === 'ENTRENADOR' ? 'Sede: todas mis sedes' : 'Sede: todas' }}</option>
           @for (item of sedes(); track item) {<option [value]="item">Sede: {{ item }}</option>}
         </select>
         <app-icon name="chevronRight" [size]="16" class="chev" />
       </label>
+      </div>
 
-      <h2 class="list-title">{{ isToday() ? 'Mis clases de hoy' : 'Mis clases del ' + dateLabel() }}</h2>
+      <h2 class="list-title">{{ (auth.role() === 'ENTRENADOR' ? 'Mis clases' : 'Clases') + (isToday() ? ' de hoy' : ' del ' + dateLabel()) }}</h2>
       @if (error()) {<p class="notice error" role="alert">{{ error() }}</p>}
       @if (loading()) {
         <p class="empty">Cargando tus clases…</p>
       } @else if (!classes().length) {
         <div class="card card-pad"><h3 class="strong">Aún no tienes clases asignadas</h3><p class="muted small top8">El administrador debe crear la clase en “Clases y cupos” y asignarte como entrenador.</p></div>
       } @else {
+        <div class="class-grid">
         @for (item of todaysClasses(); track item.id) {
           <article class="card class-card">
             <div class="row-between">
@@ -50,6 +54,7 @@
         } @empty {
           <div class="card card-pad"><p class="muted small">No tienes clases programadas este día{{ sede() ? ' en ' + sede() : '' }}. Elige otra fecha en la parte superior.</p></div>
         }
+        </div>
         @if (otherClasses() > 0 && todaysClasses().length) {<p class="muted xsmall center">Tienes {{ otherClasses() }} clase(s) más en otros días.</p>}
       }
 
@@ -68,10 +73,12 @@
           <button class="iconbtn" type="button" (click)="backToClasses()" aria-label="Volver a mis clases"><app-icon name="chevronLeft" [size]="20" /></button>
           <div><h1>{{ clase.nivelNombre }} · {{ time12(clase.horaInicio) }}</h1><p>{{ dateLabel() }} · {{ clase.piscina || clase.sedeNombre }}</p></div>
         </header>
+        <div class="mark-layout">
         <div class="card summary">
           <div><span class="muted small">Registro de la clase</span><strong>{{ counts().marked }} de {{ rows().length }} alumnos marcados</strong></div>
           <div class="summary-chips"><span class="chip c-green">P {{ counts().p }}</span><span class="chip c-amber">T {{ counts().t }}</span><span class="chip c-red">A {{ counts().a }}</span></div>
         </div>
+        <section class="mark-main">
         <div class="row-between legend">
           <span class="muted xsmall">P = Presente · T = Tardanza · A = Ausente</span>
           @if (pending() > 0 && rows().length) {<button type="button" class="link-btn xsmall" (click)="markAllPresent()">Marcar pendientes como presentes</button>}
@@ -98,16 +105,21 @@
               <li class="empty">Esta clase todavía no tiene alumnos matriculados.</li>
             }
           </ul>
-          @if (rows().length) {
-            @if (pending() > 0) {<p class="notice warn"><app-icon name="alert" />Faltan {{ pending() }} alumno{{ pending() === 1 ? '' : 's' }} por marcar para guardar.</p>}
-            <button type="button" class="btn block save" [disabled]="pending() > 0 || saving()" (click)="save()">{{ saving() ? 'Guardando…' : 'Guardar asistencia' }}</button>
-          }
         }
+        </section>
+        @if (!loading() && rows().length) {
+          <div class="mark-actions">
+            @if (pending() > 0) {<p class="notice warn"><app-icon name="alert" />{{ pending() === 1 ? 'Falta 1 alumno' : 'Faltan ' + pending() + ' alumnos' }} por marcar para guardar.</p>}
+            <button type="button" class="btn block save" [disabled]="pending() > 0 || saving()" (click)="save()">{{ saving() ? 'Guardando…' : 'Guardar asistencia' }}</button>
+          </div>
+        }
+        </div>
       }
     }
 
     @case ('done') {
       @if (result(); as res) {
+        <div class="done-wrap">
         <div class="success-ico"><app-icon name="check" [size]="40" [stroke]="2.4" /></div>
         <h1 class="done-title">Asistencia guardada</h1>
         <p class="muted center">{{ selected()?.nivelNombre }} · {{ time12(selected()?.horaInicio ?? '') }} · {{ dateLabel() }}</p>
@@ -131,6 +143,7 @@
         }
         <button type="button" class="btn block sec" (click)="step.set('mark')">Corregir asistencia</button>
         <button type="button" class="btn block top12" (click)="backToClasses()">Volver a mis clases</button>
+        </div>
       }
     }
   }

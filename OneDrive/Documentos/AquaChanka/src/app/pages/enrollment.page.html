@@ -1,9 +1,9 @@
-<div class="mobile-page wizard">
+<header class="page-top no-print">
+  <div class="title">
+    @if (step() < 4) {<button class="iconbtn" type="button" (click)="back()" aria-label="Volver"><app-icon name="chevronLeft" [size]="20" /></button>}
+    <h1>{{ step() === 4 ? 'Matrícula registrada' : existing() ? 'Renovar matrícula' : 'Nueva matrícula' }}</h1>
+  </div>
   @if (step() < 4) {
-    <header class="mobile-top no-print">
-      <button class="iconbtn" type="button" (click)="back()" aria-label="Volver"><app-icon name="chevronLeft" [size]="20" /></button>
-      <h1>{{ existing() ? 'Renovar matrícula' : 'Nueva matrícula' }}</h1>
-    </header>
     <ol class="steps" aria-label="Pasos de la matrícula">
       <li class="step" [class.on]="step() === 1" [class.ok]="step() > 1"><i>@if (step() > 1) {<app-icon name="check" [size]="13" [stroke]="2.6" />} @else {1}</i>Datos</li>
       <li class="line"></li>
@@ -11,60 +11,89 @@
       <li class="line"></li>
       <li class="step" [class.on]="step() === 3"><i>3</i>Pago</li>
     </ol>
-    @if (solicitudId) {<p class="notice info bottom14"><app-icon name="history" />Completando una solicitud registrada anteriormente.</p>}
   }
+</header>
 
+<div class="page-body">
+  @if (solicitudId && step() < 4) {<p class="notice info"><app-icon name="history" />Completando una solicitud registrada anteriormente.</p>}
+  <div class="layout" [class.done]="step() === 4">
+  <section class="card main">
   @switch (step()) {
     @case (1) {
       <form #dataForm="ngForm" (ngSubmit)="continueData(dataForm)" novalidate>
         <h2 class="section-title"><app-icon name="users" />Datos del alumno</h2>
-        <div class="grid-2 keep">
+        <div class="grid-3">
           <label class="fld"><span>DNI</span>
             <input name="alumnoDni" [(ngModel)]="form.alumno.dni" (blur)="searchDni()" required pattern="[0-9]{8}" maxlength="8" inputmode="numeric" placeholder="8 dígitos">
           </label>
           <label class="fld"><span>Fecha de nacimiento</span>
             <input type="date" name="nacimiento" [ngModel]="form.alumno.fechaNacimiento" (ngModelChange)="setBirth($event)" required [max]="today">
-            @if (age() !== null) {<small>{{ age() }} años</small>}
+            @if (age() !== null) {<small>{{ age() }} años · {{ minor() ? 'menor de edad' : 'mayor de edad' }}</small>}
+          </label>
+          <label class="fld"><span>Celular del alumno {{ minor() ? '(opcional)' : '' }}</span>
+            <input name="telefonoAlumno" type="tel" [(ngModel)]="form.alumno.telefono" [required]="!minor()" pattern="9[0-9]{8}" maxlength="9" inputmode="tel" [placeholder]="minor() ? 'Si se deja vacío, el del apoderado' : '9XXXXXXXX'">
           </label>
         </div>
         @if (lookup() === 'searching') {<p class="notice soft bottom14">Buscando el DNI en los registros…</p>}
-        @if (lookup() === 'found') {<p class="notice ok bottom14"><app-icon name="check" />Alumno ya registrado: se cargaron sus datos y los del apoderado. Revísalos antes de continuar.</p>}
+        @if (lookup() === 'found') {<p class="notice ok bottom14"><app-icon name="check" />Alumno ya registrado: se cargaron sus datos. Revísalos antes de continuar.</p>}
         <div class="grid-2">
           <label class="fld"><span>Nombres</span><input name="nombres" [(ngModel)]="form.alumno.nombres" required placeholder="Nombres del alumno" autocomplete="off"></label>
           <label class="fld"><span>Apellidos</span><input name="apellidos" [(ngModel)]="form.alumno.apellidos" required placeholder="Apellidos del alumno" autocomplete="off"></label>
         </div>
         <label class="fld"><span>Dirección</span><input name="direccion" [(ngModel)]="form.alumno.direccion" required placeholder="Dirección del alumno"></label>
-        <label class="fld"><span>Teléfono del alumno (opcional)</span><input name="telefonoAlumno" type="tel" [(ngModel)]="form.alumno.telefono" pattern="9[0-9]{8}" maxlength="9" inputmode="tel" placeholder="Si se deja vacío se usa el del apoderado"></label>
 
-        <h2 class="section-title top8"><app-icon name="user" />Datos del apoderado</h2>
-        <label class="fld"><span>Nombre completo</span><input name="apoderado" [(ngModel)]="form.apoderado.nombreCompleto" required placeholder="Nombres y apellidos"></label>
-        <div class="grid-2 keep">
-          <label class="fld"><span>DNI</span><input name="apoderadoDni" [(ngModel)]="form.apoderado.dni" required pattern="[0-9]{8}" maxlength="8" inputmode="numeric" placeholder="8 dígitos"></label>
-          <label class="fld"><span>Celular</span><input name="celular" type="tel" [(ngModel)]="form.apoderado.celular" required pattern="9[0-9]{8}" maxlength="9" inputmode="tel" placeholder="9XXXXXXXX"></label>
-        </div>
-        <label class="fld"><span>Correo electrónico (opcional)</span><input name="correo" type="email" [(ngModel)]="form.apoderado.correo" email placeholder="correo@ejemplo.com"></label>
+        @if (minor()) {
+          <h2 class="section-title top8"><app-icon name="user" />Datos del apoderado <span class="chip c-amber">Menor de {{ mayoriaDeEdad }} años</span></h2>
+          <div class="grid-2">
+            <label class="fld"><span>Nombre completo</span><input name="apoderado" [(ngModel)]="form.apoderado.nombreCompleto" required placeholder="Nombres y apellidos"></label>
+            <label class="fld"><span>DNI</span><input name="apoderadoDni" [(ngModel)]="form.apoderado.dni" required pattern="[0-9]{8}" maxlength="8" inputmode="numeric" placeholder="8 dígitos"></label>
+          </div>
+          <div class="grid-2">
+            <label class="fld"><span>Celular</span><input name="celular" type="tel" [(ngModel)]="form.apoderado.celular" required pattern="9[0-9]{8}" maxlength="9" inputmode="tel" placeholder="9XXXXXXXX"></label>
+            <label class="fld"><span>Correo electrónico (opcional)</span><input name="correo" type="email" [(ngModel)]="form.apoderado.correo" email placeholder="correo@ejemplo.com"></label>
+          </div>
+        } @else if (age() === null) {
+          <p class="notice soft bottom14"><app-icon name="info" />Si el alumno es menor de {{ mayoriaDeEdad }} años se pedirán los datos de su apoderado.</p>
+        } @else {
+          <p class="notice info bottom14"><app-icon name="check" />Es mayor de edad: no necesita apoderado. Los avisos llegarán a su celular.</p>
+        }
 
         <label class="check bottom14"><input type="checkbox" name="consentimiento" [(ngModel)]="form.consentimiento" required>
-          <span>El apoderado autoriza el tratamiento de los datos personales del alumno y del apoderado para la gestión de matrículas, pagos y asistencias (Ley N.º 29733).</span></label>
+          <span>{{ minor() ? 'El apoderado autoriza' : 'El alumno autoriza' }} el tratamiento de sus datos personales para la gestión de matrículas, pagos y asistencias (Ley N.º 29733).</span></label>
         <p class="notice info bottom14"><app-icon name="shield" />Si ya estuvo matriculado, sus datos se cargan solos con el DNI.</p>
         @if (error()) {<p class="notice error bottom14" role="alert">{{ error() }}</p>}
-        <button class="btn block" type="submit">Continuar</button>
+        <div class="foot-actions"><button class="btn" type="submit">Continuar<app-icon name="chevronRight" /></button></div>
       </form>
     }
 
     @case (2) {
-      <div class="grid-2 keep">
+      <h2 class="section-title"><app-icon name="calendar" />Clase y horario</h2>
+      <div class="grid-3">
         <label class="fld"><span>Sede</span>
           <select name="sede" [ngModel]="sede()" (ngModelChange)="setSede($event)">@for (item of sedes; track item) {<option [value]="item">{{ item }}</option>}</select>
         </label>
         <label class="fld"><span>Nivel</span>
           <select name="nivel" [ngModel]="nivel()" (ngModelChange)="setNivel($event)"><option value="" disabled>Elegir nivel</option>@for (item of niveles; track item.nombre) {<option [value]="item.nombre">{{ item.nombre }}</option>}</select>
         </label>
+        <label class="fld"><span>Fecha de inicio</span><input type="date" name="inicio" [ngModel]="fechaInicio" (ngModelChange)="setStart($event)" required></label>
       </div>
-      <p class="label">Horario disponible</p>
+
+      <p class="label">Mensualidad en {{ sede() }}</p>
+      <div class="packs">
+        @for (pack of packs(); track pack.frecuenciaSemanal) {
+          <div class="opt pack" [class.sel]="packSelected(pack.frecuenciaSemanal)" [class.off]="!!selectedClass() && !packSelected(pack.frecuenciaSemanal)">
+            <span><strong>{{ pack.frecuenciaSemanal }} veces por semana</strong><small>{{ pack.cantidadClases }} clases al mes</small></span>
+            <b class="price">{{ money(pack.monto) }}</b>
+          </div>
+        }
+      </div>
+      <p class="xsmall muted bottom14">El paquete corresponde a los días del horario elegido.</p>
+
+      <p class="label top8">Horario disponible</p>
       @if (!nivel()) {
         <p class="notice soft bottom14">Elige el nivel para ver los horarios.</p>
       } @else {
+        <div class="slots">
         @for (item of classOptions(); track item.id) {
           <button type="button" class="opt" [class.sel]="classId() === item.id" [disabled]="full(item)" (click)="classId.set(item.id)">
             <span class="radio" [class.on]="classId() === item.id"></span>
@@ -77,25 +106,17 @@
         } @empty {
           <p class="notice warn bottom14">No hay clases activas de {{ nivel() }} en {{ sede() }}. Créalas en <a routerLink="/administracion/clases">Clases y cupos</a>.</p>
         }
+        </div>
       }
-      <p class="label top8">Frecuencia mensual</p>
-      <div class="grid-2 keep packs">
-        @for (pack of paquetes; track pack.cantidadClases) {
-          <div class="opt pack" [class.sel]="selectedClass()?.diasSemana?.length === pack.frecuenciaSemanal" [class.off]="!!selectedClass() && selectedClass()?.diasSemana?.length !== pack.frecuenciaSemanal">
-            <span><strong>{{ pack.cantidadClases }} clases</strong><small>{{ pack.frecuenciaSemanal }} veces por semana</small></span>
-          </div>
-        }
-      </div>
-      <p class="xsmall muted bottom14">El paquete corresponde a los días del horario elegido.</p>
-      <label class="fld"><span>Fecha de inicio</span><input type="date" name="inicio" [ngModel]="fechaInicio" (ngModelChange)="setStart($event)" required></label>
       <p class="small muted bottom14">El cupo depende del nivel: {{ cupoHint() }}.</p>
       @if (error()) {<p class="notice error bottom14" role="alert">{{ error() }}</p>}
-      <button class="btn block" type="button" [disabled]="!selectedClass()" (click)="continueClass()">Continuar</button>
+      <div class="foot-actions"><button class="btn sec" type="button" (click)="back()">Atrás</button><button class="btn" type="button" [disabled]="!selectedClass()" (click)="continueClass()">Continuar<app-icon name="chevronRight" /></button></div>
     }
 
     @case (3) {
       @if (quote(); as q) {
-        <section class="card card-pad resume">
+        <h2 class="section-title"><app-icon name="card" />Pago de la mensualidad</h2>
+        <section class="resume">
           <h2>Resumen</h2>
           <div class="row-between"><span class="muted">{{ selectedClass()?.nivelNombre }} · {{ q.tariff.cantidadClases }} clases · {{ selectedClass()?.sedeNombre }}</span><span>{{ money(q.base) }}</span></div>
           @if (q.discount) {<div class="row-between"><span class="muted">{{ q.discount.nombre }} <span class="chip c-green">−{{ q.discount.porcentaje }} %</span></span><span class="txt-green">− {{ money(q.discountAmount) }}</span></div>}
@@ -126,12 +147,12 @@
         <label class="fld top14"><span>N.º de comprobante u operación {{ medio() === 'EFECTIVO' ? '(opcional)' : '' }}</span>
           <input name="comprobante" [(ngModel)]="comprobante" placeholder="Ej. código de operación de Yape o N.º de boleta"></label>
         @if (error()) {<p class="notice error bottom14" role="alert">{{ error() }}</p>}
-        <button class="btn block" type="button" [disabled]="saving() || !medio() || (medio() !== 'EFECTIVO' && !comprobante.trim())" (click)="confirm()">
+        <button class="btn block confirm" type="button" [disabled]="saving() || !medio() || (medio() !== 'EFECTIVO' && !comprobante.trim())" (click)="confirm()">
           {{ saving() ? 'Registrando…' : 'Confirmar pago ' + money(amountToPay()) }}
         </button>
         @if (medio() && medio() !== 'EFECTIVO' && !comprobante.trim()) {<p class="xsmall muted center top8">Para {{ medio() === 'YAPE' ? 'Yape' : 'pagos bancarios' }} ingresa el número de operación.</p>}
       } @else {
-        <p class="notice warn">No hay una tarifa vigente para {{ selectedClass()?.nivelNombre }} · {{ selectedClass()?.diasSemana?.length === 3 ? '12' : '8' }} clases en {{ selectedClass()?.sedeNombre }} desde el {{ dateDmy(fechaInicio) }}. Configúrala en <a routerLink="/administracion/clases">Clases y cupos → Tarifas</a>.</p>
+        <p class="notice warn">No hay mensualidad para {{ selectedClass()?.diasSemana?.length }} veces por semana en {{ selectedClass()?.sedeNombre }}. Revisa la clase o las tarifas en <a routerLink="/administracion/clases">Clases y cupos</a>.</p>
       }
     }
 
@@ -139,7 +160,7 @@
       @if (result(); as res) {
         <div class="success-ico no-print"><app-icon name="check" [size]="40" [stroke]="2.4" /></div>
         <h1 class="done-title">¡Matrícula confirmada!</h1>
-        <p class="muted center">Envía la constancia por WhatsApp al {{ res.apoderadoCelular }}.</p>
+        <p class="muted center">Envía la constancia por WhatsApp al {{ res.contactoCelular }}.</p>
         <section class="att-card">
           <div class="row-between"><span class="eyebrow">TARJETA DE ASISTENCIAS</span><strong>N.º {{ res.codigo }}</strong></div>
           <h2>{{ res.alumnoNombre }}</h2>
@@ -164,4 +185,24 @@
       }
     }
   }
+  </section>
+  @if (step() < 4) {
+    <aside class="card side">
+      <h2>Resumen de la matrícula</h2>
+      <dl>
+        <div><dt>Alumno</dt><dd>{{ studentName() || '—' }}@if (age() !== null) {<small>{{ age() }} años</small>}</dd></div>
+        <div><dt>{{ minor() ? 'Apoderado' : 'Contacto' }}</dt><dd>{{ minor() ? (form.apoderado.nombreCompleto || '—') : (form.alumno.telefono || '—') }}</dd></div>
+        <div><dt>Sede</dt><dd>{{ step() > 1 ? sede() : '—' }}</dd></div>
+        <div><dt>Clase</dt><dd>@if (selectedClass(); as c) { {{ c.nivelNombre }}<small>{{ shortDays(c.diasSemana) }} · {{ time12(c.horaInicio) }}</small>} @else {—}</dd></div>
+        <div><dt>Paquete</dt><dd>@if (quote(); as q) { {{ q.tariff.cantidadClases }} clases<small>{{ q.tariff.frecuenciaSemanal }} veces por semana</small>} @else {—}</dd></div>
+        <div><dt>Inicio</dt><dd>{{ step() > 1 ? dateDmy(fechaInicio) : '—' }}</dd></div>
+      </dl>
+      <div class="side-total">
+        <span>Mensualidad</span>
+        <strong>{{ quote() ? money(quote()!.total) : '—' }}</strong>
+      </div>
+      @if (step() === 3 && quote()) {<p class="small muted">A pagar hoy: <b>{{ money(amountToPay()) }}</b>@if (!pagoCompleto()) { · saldo {{ money(quote()!.total - amountToPay()) }}}</p>}
+    </aside>
+  }
+  </div>
 </div>

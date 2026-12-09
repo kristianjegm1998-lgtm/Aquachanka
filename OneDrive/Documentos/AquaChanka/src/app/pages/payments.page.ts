@@ -95,7 +95,7 @@ export class PaymentsPage implements OnInit {
 
   protected async notified(student: StudentView): Promise<void> {
     try {
-      await this.academy.registerWhatsappNotice({ student, destinatario: student.apoderadoTelefono, tipo: 'DEUDA' });
+      await this.academy.registerWhatsappNotice({ student, destinatario: student.contactoTelefono, tipo: 'DEUDA' });
       this.notice.set(`Recordatorio registrado para el apoderado de ${student.nombre}.`);
     } catch (error) {
       this.notice.set(errorMessage(error, 'No se pudo registrar el aviso.'));
@@ -109,7 +109,7 @@ export class PaymentsPage implements OnInit {
   protected exportExcel(): void {
     downloadCsv(`pagos-${isoDate()}.csv`,
       ['Alumno', 'Matrícula', 'Apoderado', 'Celular', 'Sede', 'Clase', 'Total S/', 'Pagado S/', 'Saldo S/', 'Fecha límite saldo', 'Estado', 'Pagos (fecha · medio · monto · comprobante)'],
-      this.rows().map((item) => [item.nombre, item.codigo, item.apoderadoNombre, item.apoderadoTelefono, item.sede, item.clase?.label ?? '',
+      this.rows().map((item) => [item.nombre, item.codigo, item.apoderadoNombre, item.contactoTelefono, item.sede, item.clase?.label ?? '',
         item.montoTotal.toFixed(2), item.pagado.toFixed(2), item.saldo.toFixed(2), item.saldo > 0 ? dateDmy(item.fechaLimiteSaldo) : '', PAYMENT_CHIPS[item.chip].label,
         item.pagos.map((p) => `${dateDmy(p.fechaPago.slice(0, 10))} · ${medioPagoNombre(p.medioPago)} · ${p.monto.toFixed(2)} · ${p.nroComprobante || 's/n'}`).join(' | ')]));
   }

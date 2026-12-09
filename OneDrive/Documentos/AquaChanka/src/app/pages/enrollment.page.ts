@@ -2,8 +2,8 @@ import { Component, computed, effect, inject, OnInit, signal } from '@angular/co
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AcademyService, ClassView, DiscountView } from '../core/academy.service';
-import { ADELANTO_PORCENTAJE, MEDIOS_PAGO, NIVELES, PAQUETES, SEDES } from '../core/catalog';
-import { ConfirmResult, EnrollmentForm, EnrollmentService, ExistingStudent, Quote } from '../core/enrollment.service';
+import { ADELANTO_PORCENTAJE, frecuenciasTexto, MAYORIA_DE_EDAD, MEDIOS_PAGO, NIVELES, paquetesDeSede, SEDES } from '../core/catalog';
+import { ConfirmResult, EnrollmentForm, EnrollmentService, ExistingStudent, needsGuardian, Quote } from '../core/enrollment.service';
 import type { PaymentMethod } from '../core/models';
 import { ageFrom, dateDmy, dateLong, errorMessage, isoDate, money, shortDays, time12, whatsappLink } from '../core/utils';
 import { IconComponent } from '../ui/icon.component';
@@ -29,7 +29,7 @@ export class EnrollmentPage implements OnInit {
   private readonly router = inject(Router);
   protected readonly sedes = SEDES;
   protected readonly niveles = NIVELES;
-  protected readonly paquetes = PAQUETES;
+  protected readonly mayoriaDeEdad = MAYORIA_DE_EDAD;
   protected readonly medios = MEDIOS_PAGO;
   protected readonly adelanto = ADELANTO_PORCENTAJE;
   protected readonly money = money;
@@ -78,6 +78,15 @@ export class EnrollmentPage implements OnInit {
   });
   protected readonly age = computed(() => ageFrom(this.birthSignal()));
   private readonly birthSignal = signal('');
+  /** El apoderado solo se pide si el alumno es menor de edad. */
+  protected readonly minor = computed(() => !!this.birthSignal() && needsGuardian(this.birthSignal()));
+  /** Paquetes de la sede elegida con la mensualidad vigente (precio oficial o tarifa registrada). */
+  protected readonly packs = computed(() => paquetesDeSede(this.sede()).map((pack) => {
+    const tariff = this.academy.tariffFor(this.academy.snapshot()?.tariffs ?? [], this.sede(), this.nivel(), pack.frecuenciaSemanal, this.fechaInicioSignal());
+    return { ...pack, monto: tariff?.monto ?? pack.monto };
+  }));
+  protected readonly frecuencias = computed(() => frecuenciasTexto(this.sede()));
+  protected studentName(): string { return `${this.form.alumno.nombres} ${this.form.alumno.apellidos}`.trim(); }
 
   async ngOnInit(): Promise<void> {
     await this.academy.load();
@@ -125,7 +134,12 @@ export class EnrollmentPage implements OnInit {
       this.error.set('Revisa los campos marcados en rojo.');
       return;
     }
-    if (!this.form.alumno.telefono.trim()) this.form.alumno.telefono = this.form.apoderado.celular;
+    if (this.minor()) {
+      if (!this.form.alumno.telefono.trim()) this.form.alumno.telefono = this.form.apoderado.celular;
+    } else {
+      // Mayor de edad: no se registra apoderado.
+      this.form.apoderado = { nombreCompleto: '', dni: '', celular: '', correo: '' };
+    }
     this.error.set('');
     this.step.set(2);
   }
@@ -155,8 +169,8 @@ export class EnrollmentPage implements OnInit {
     const clase = this.selectedClass();
     if (!clase) { this.error.set('Elige un horario con cupo disponible.'); return; }
     if (!this.fechaInicio) { this.error.set('Indica la fecha de inicio.'); return; }
-    if (!PAQUETES.some((item) => item.frecuenciaSemanal === clase.diasSemana.length)) {
-      this.error.set('El horario elegido no corresponde a un paquete de 8 o 12 clases. Revisa los días de la clase.');
+    if (!this.quote()) {
+      this.error.set(`En ${clase.sedeNombre} las clases son ${this.frecuencias()} veces por semana. El horario elegido tiene ${clase.diasSemana.length} días: revisa la clase en Clases y cupos.`);
       return;
     }
     this.error.set('');
@@ -198,7 +212,7 @@ export class EnrollmentPage implements OnInit {
     const pago = res.saldo > 0
       ? `Adelanto S/ ${res.pagado.toFixed(2)}; saldo S/ ${res.saldo.toFixed(2)} hasta el ${dateDmy(res.fechaLimiteSaldo)}.`
       : `Pago completo S/ ${res.pagado.toFixed(2)}.`;
-    return whatsappLink(res.apoderadoCelular,
+    return whatsappLink(res.contactoCelular,
       `Hola, la matrícula de ${res.alumnoNombre} en AquaChanka quedó confirmada (N.º ${res.codigo}).\n`
       + `${res.clase.nivelNombre} · ${shortDays(res.clase.diasSemana)} ${time12(res.clase.horaInicio)} · ${res.clase.sedeNombre}.\n`
       + `Inicio: ${dateDmy(res.fechaInicio)} · ${res.cantidadClases} clases · vence ${dateDmy(res.fechaVencimiento)}.\n${pago}`);
@@ -229,6 +243,9 @@ export class EnrollmentPage implements OnInit {
     if (step === 1) void this.router.navigateByUrl('/administracion/matriculados');
     else this.step.set((step - 1) as Step);
   }
+
+  /** Mensualidad del horario elegido (para marcar el paquete en el paso 2). */
+  protected packSelected(frecuencia: number): boolean { return this.selectedClass()?.diasSemana.length === frecuencia; }
 
   protected range(count: number): number[] { return Array.from({ length: count }, (_, index) => index); }
 }

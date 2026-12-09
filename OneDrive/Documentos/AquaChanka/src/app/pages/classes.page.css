@@ -12,6 +12,20 @@
 .days button { height: 38px; border-radius: 10px; border: 1.5px solid var(--line-2); background: #fff; font-size: 13px; font-weight: 600; color: var(--muted); padding: 0; }
 .days button.on { border-color: var(--primary); background: var(--primary); color: #fff; }
 code { font-size: 12px; }
+.card-head .btn { flex: none; }
+.days.sedes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dim td { opacity: .55; }
+.nowrap { white-space: nowrap; }
+.nowrap .iconbtn + .iconbtn { margin-left: 6px; }
+@media (max-width: 700px) { .tabs { display: flex; flex-wrap: wrap; } .tabs button { flex: 1 1 auto; padding: 0 10px; } .page-top .tools { width: 100%; } }
+.row-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.prices { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; padding: 0 20px 20px; }
+.price-card { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.price-card h3 { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; margin-bottom: 6px; color: var(--primary); }
+.price-row { padding: 9px 0; border-top: 1px solid var(--line-3); font-size: 14px; }
+.price-row small { display: block; font-size: 12px; color: var(--muted); }
+.price-row strong { font-size: 17px; }
+.price-row .right { text-align: right; }
 @media (max-width: 1100px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
 }

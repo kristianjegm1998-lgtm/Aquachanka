@@ -2,10 +2,10 @@ import { inject, Injectable, signal } from '@angular/core';
 import type { DocumentData, QueryDocumentSnapshot, Transaction, WriteBatch } from 'firebase/firestore';
 import { hasMissedOneMonth, requiresGuardianFollowUp, countConsecutiveAbsences } from './attendance-rules';
 import { AuthService } from './auth.service';
-import { cupoPorNivel, DIAS_PARA_COMPLETAR_SALDO } from './catalog';
+import { cupoPorNivel, DIAS_PARA_COMPLETAR_SALDO, MAYORIA_DE_EDAD, paquetesDeSede } from './catalog';
 import { FirebaseService, FirestoreHandle } from './firebase.service';
 import type { AlertType, AttendanceStatus, DiscountType, EnrollmentStatus, HistorialCambioDoc, PaymentMethod, UserRole } from './models';
-import { addDays, daysBetween, hourShort, isoDate, round2, shortDaysSlash, sortDays } from './utils';
+import { addDays, ageFrom, daysBetween, hourShort, isoDate, round2, shortDaysSlash, sortDays } from './utils';
 
 // ---------------------------------------------------------------------------
 // Vistas que consumen las pantallas
@@ -18,7 +18,10 @@ export interface ClassView {
   horaInicio: string;
   horaFin: string;
   piscina: string;
+  /** UID de la cuenta del entrenador en la app ('' si no usa la app). */
   entrenadorId: string;
+  /** Documento en `entrenadores` (ficha del entrenador). */
+  entrenadorFichaId: string;
   entrenadorNombre: string;
   cupoMaximo: number | null;
   inscritos: number;
@@ -62,6 +65,9 @@ export interface StudentView {
   apoderadoDni: string;
   apoderadoTelefono: string;
   apoderadoCorreo: string;
+  /** Celular para avisos: del apoderado o, si el alumno es mayor de edad, el suyo. */
+  contactoTelefono: string;
+  mayorDeEdad: boolean;
   matriculaId: string;
   codigo: string;
   clase?: ClassView;
@@ -103,6 +109,8 @@ export interface TariffView {
   monto: number;
   duracionDias: number;
   vigenteDesde: string;
+  /** true = precio oficial del catálogo (no hay tarifa registrada en Firestore). */
+  oficial?: boolean;
 }
 
 export interface DiscountView {
@@ -125,6 +133,35 @@ export interface UserView {
   activo: boolean;
 }
 
+/**
+ * Entrenador de la academia. La ficha vive en `entrenadores`; la cuenta en la app es opcional
+ * (solo para quienes toman asistencia desde el celular). Las cuentas con rol ENTRENADOR sin ficha
+ * también aparecen, con `fichaId` vacío.
+ */
+export interface TrainerView {
+  /** Clave para elegirlo: el id de la ficha o `uid:<UID>` si solo tiene cuenta. */
+  key: string;
+  fichaId: string;
+  nombres: string;
+  apellidos: string;
+  nombre: string;
+  dni: string;
+  telefono: string;
+  sedes: string[];
+  usuarioId: string;
+  activo: boolean;
+  clases: number;
+}
+
+export interface TrainerInput {
+  nombres: string;
+  apellidos: string;
+  dni: string;
+  telefono: string;
+  sedes: string[];
+  usuarioId: string;
+}
+
 export interface HistoryEntry { fechaHora: string; usuarioNombre: string; descripcion: string }
 
 export interface AcademySnapshot {
@@ -136,7 +173,7 @@ export interface AcademySnapshot {
   payments: PaymentView[];
   tariffs: TariffView[];
   discounts: DiscountView[];
-  trainers: Array<{ id: string; nombre: string }>;
+  trainers: TrainerView[];
   users: UserView[];
   /** Avisos de deuda enviados por WhatsApp, por matrícula. */
   debtNotices: Record<string, number>;
@@ -149,13 +186,15 @@ export interface NewClassInput {
   horaInicio: string;
   horaFin: string;
   piscina: string;
-  entrenadorId: string;
+  /** `TrainerView.key` del entrenador elegido. */
+  entrenadorClave: string;
 }
 
 export interface StudentChanges {
   nombres: string;
   apellidos: string;
   dni: string;
+  telefono: string;
   apoderadoNombre: string;
   apoderadoTelefono: string;
   claseId: string;
@@ -204,7 +243,7 @@ export class AcademyService {
     const isAdmin = this.auth.role() === 'ADMINISTRADOR';
     const all = (name: string) => fs.getDocs(fs.collection(db, name)).then((result) => result.docs);
     const optional = (promise: Promise<QueryDocumentSnapshot<DocumentData>[]>) => promise.catch(() => [] as QueryDocumentSnapshot<DocumentData>[]);
-    const [classDocs, studentDocs, guardianDocs, enrollmentDocs, paymentDocs, alertDocs, noticeDocs, tariffDocs, discountDocs, userDocs] = await Promise.all([
+    const [classDocs, studentDocs, guardianDocs, enrollmentDocs, paymentDocs, alertDocs, noticeDocs, tariffDocs, discountDocs, userDocs, trainerDocs] = await Promise.all([
       fs.getDocs(fs.query(fs.collection(db, 'clases'), fs.where('activa', '==', true))).then((result) => result.docs),
       all('alumnos'),
       all('apoderados'),
@@ -215,6 +254,7 @@ export class AcademyService {
       isAdmin ? all('tarifas') : Promise.resolve([]),
       isAdmin ? all('descuentos') : Promise.resolve([]),
       isAdmin ? optional(all('usuarios')) : Promise.resolve([]),
+      isAdmin ? optional(all('entrenadores')) : Promise.resolve([]),
     ]);
 
     const users: UserView[] = userDocs.map((item) => {
@@ -322,7 +362,7 @@ export class AcademyService {
       };
     });
 
-    const trainers = users.filter((user) => user.rol === 'ENTRENADOR' && user.activo).map((user) => ({ id: user.id, nombre: user.nombre }));
+    const trainers = this.toTrainers(trainerDocs, users, classes);
     return { loadedAt: new Date().toISOString(), classes, students, alerts, attendance, payments, tariffs, discounts, trainers, users, debtNotices };
   }
 
@@ -340,12 +380,35 @@ export class AcademyService {
       horaFin: str(data['horaFin']),
       piscina: str(data['piscina']),
       entrenadorId: str(data['entrenadorId']),
+      entrenadorFichaId: str(data['entrenadorFichaId']),
       entrenadorNombre: str(data['entrenadorNombre']) || userName.get(str(data['entrenadorId'])) || 'Entrenador asignado',
       cupoMaximo: cupo,
       inscritos,
       label: `${nivel} · ${horario}`,
       horario,
     };
+  }
+
+  private toTrainers(docs: QueryDocumentSnapshot<DocumentData>[], users: UserView[], classes: ClassView[]): TrainerView[] {
+    const count = (fichaId: string, usuarioId: string) => classes
+      .filter((item) => (fichaId && item.entrenadorFichaId === fichaId) || (!item.entrenadorFichaId && usuarioId && item.entrenadorId === usuarioId)).length;
+    const fichas: TrainerView[] = docs.map((item) => {
+      const data = item.data();
+      const nombres = str(data['nombres']);
+      const apellidos = str(data['apellidos']);
+      const usuarioId = str(data['usuarioId']);
+      return {
+        key: item.id, fichaId: item.id, nombres, apellidos, nombre: `${nombres} ${apellidos}`.trim() || 'Entrenador sin nombre',
+        dni: str(data['dni']), telefono: str(data['telefono']), sedes: Array.isArray(data['sedes']) ? data['sedes'].map(String) : [],
+        usuarioId, activo: data['activo'] !== false, clases: count(item.id, usuarioId),
+      };
+    });
+    const linked = new Set(fichas.map((item) => item.usuarioId).filter(Boolean));
+    const accountsOnly: TrainerView[] = users.filter((user) => user.rol === 'ENTRENADOR' && user.activo && !linked.has(user.id)).map((user) => ({
+      key: `uid:${user.id}`, fichaId: '', nombres: user.nombre, apellidos: '', nombre: user.nombre, dni: user.dni, telefono: user.telefono,
+      sedes: [], usuarioId: user.id, activo: true, clases: count('', user.id),
+    }));
+    return [...fichas, ...accountsOnly].sort((a, b) => Number(b.activo) - Number(a.activo) || a.nombre.localeCompare(b.nombre, 'es'));
   }
 
   private toStudentView(
@@ -369,6 +432,8 @@ export class AcademyService {
     const fechaLimiteSaldo = fechaInicio ? addDays((initialPayment?.fechaPago ?? '').slice(0, 10) || fechaInicio, DIAS_PARA_COMPLETAR_SALDO) : '';
     const nombres = str(student['nombres']);
     const apellidos = str(student['apellidos']);
+    const age = ageFrom(str(student['fechaNacimiento']));
+    const mayorDeEdad = age !== null && age >= MAYORIA_DE_EDAD;
     return {
       alumnoId,
       nombres,
@@ -379,10 +444,12 @@ export class AcademyService {
       direccion: str(student['direccion']),
       telefono: str(student['telefono']),
       apoderadoId,
-      apoderadoNombre: guardian ? `${str(guardian['nombres'])} ${str(guardian['apellidos'])}`.trim() : 'Sin apoderado registrado',
+      apoderadoNombre: guardian ? `${str(guardian['nombres'])} ${str(guardian['apellidos'])}`.trim() : mayorDeEdad ? 'Mayor de edad' : 'Sin apoderado registrado',
       apoderadoDni: str(guardian?.['dni']),
       apoderadoTelefono: str(guardian?.['telefono']),
       apoderadoCorreo: str(guardian?.['correo']),
+      contactoTelefono: str(guardian?.['telefono']) || str(student['telefono']),
+      mayorDeEdad,
       matriculaId,
       codigo: str(enrollment?.['codigo']),
       clase,
@@ -450,20 +517,98 @@ export class AcademyService {
     };
   }
 
+  /**
+   * Mensualidad vigente para una sede y frecuencia: usa la tarifa registrada por el
+   * administrador (la del nivel exacto primero) y, si no hay, el precio oficial.
+   */
+  tariffFor(tariffs: TariffView[], sede: string, nivel: string, frecuencia: number, fecha = isoDate()): TariffView | null {
+    const registered = tariffs
+      .filter((item) => item.sedeNombre === sede && item.frecuenciaSemanal === frecuencia
+        && (!item.nivelNombre || item.nivelNombre === nivel) && item.vigenteDesde <= fecha)
+      .sort((a, b) => Number(!!b.nivelNombre) - Number(!!a.nivelNombre) || b.vigenteDesde.localeCompare(a.vigenteDesde))[0];
+    if (registered) return registered;
+    const official = paquetesDeSede(sede).find((item) => item.frecuenciaSemanal === frecuencia);
+    if (!official) return null;
+    return {
+      id: '', oficial: true, sedeNombre: sede, nivelNombre: '', frecuenciaSemanal: frecuencia,
+      cantidadClases: official.cantidadClases, monto: official.monto, duracionDias: 30, vigenteDesde: '',
+    };
+  }
+
   // -------------------------------------------------------------------------
   // Escritura
   // -------------------------------------------------------------------------
+  /** Campos del entrenador que se guardan en la clase. */
+  private trainerFields(key: string) {
+    const trainer = this.snapshot()?.trainers.find((item) => item.key === key);
+    if (!trainer) throw new Error('Elige un entrenador de la lista.');
+    return { entrenadorFichaId: trainer.fichaId, entrenadorId: trainer.usuarioId, entrenadorNombre: trainer.nombre };
+  }
+
   async createClass(input: NewClassInput): Promise<void> {
     const { db, fs } = await this.firebase.firestore();
-    const trainer = this.snapshot()?.trainers.find((item) => item.id === input.entrenadorId);
+    const { entrenadorClave, ...data } = input;
     await fs.addDoc(fs.collection(db, 'clases'), {
-      ...input,
-      entrenadorNombre: trainer?.nombre ?? '',
+      ...data,
+      ...this.trainerFields(entrenadorClave),
       cupoMaximo: cupoPorNivel(input.nivelNombre),
       inscritos: 0,
       activa: true,
       creadoEn: fs.serverTimestamp(),
     });
+    await this.load(true);
+  }
+
+  /** Cambia el entrenador de una clase (queda en el historial). */
+  async assignTrainer(clase: ClassView, key: string): Promise<void> {
+    const handle = await this.firebase.firestore();
+    const { db, fs } = handle;
+    const fields = this.trainerFields(key);
+    const batch = fs.writeBatch(db);
+    batch.update(fs.doc(db, 'clases', clase.id), fields);
+    this.log(handle, batch, {
+      entidad: 'clase', entidadId: clase.id, campo: 'entrenador', valorAnterior: clase.entrenadorNombre, valorNuevo: fields.entrenadorNombre,
+      descripcion: `cambió el entrenador de ${clase.label} (${clase.sedeNombre}): ${clase.entrenadorNombre} → ${fields.entrenadorNombre}`,
+    });
+    await batch.commit();
+    await this.load(true);
+  }
+
+  /**
+   * Crea o actualiza la ficha de un entrenador. Si cambia su nombre o su cuenta de la app,
+   * actualiza también las clases que tiene asignadas.
+   */
+  async saveTrainer(input: TrainerInput, current?: TrainerView): Promise<void> {
+    const handle = await this.firebase.firestore();
+    const { db, fs } = handle;
+    const data = {
+      nombres: input.nombres.trim(), apellidos: input.apellidos.trim(), dni: input.dni.trim(), telefono: input.telefono.trim(),
+      sedes: input.sedes, usuarioId: input.usuarioId,
+    };
+    const nombre = `${data.nombres} ${data.apellidos}`.trim();
+    const batch = fs.writeBatch(db);
+    const ref = current?.fichaId ? fs.doc(db, 'entrenadores', current.fichaId) : fs.doc(fs.collection(db, 'entrenadores'));
+    if (current?.fichaId) batch.update(ref, { ...data, actualizadoEn: fs.serverTimestamp() });
+    else batch.set(ref, { ...data, activo: true, creadoEn: fs.serverTimestamp() });
+    // Clases del entrenador: por ficha o, si solo tenía cuenta, por su UID.
+    const classes = (this.snapshot()?.classes ?? []).filter((item) => current
+      && ((current.fichaId && item.entrenadorFichaId === current.fichaId) || (!item.entrenadorFichaId && current.usuarioId && item.entrenadorId === current.usuarioId)));
+    for (const clase of classes) {
+      batch.update(fs.doc(db, 'clases', clase.id), { entrenadorFichaId: ref.id, entrenadorId: data.usuarioId, entrenadorNombre: nombre });
+    }
+    this.log(handle, batch, {
+      entidad: 'entrenador', entidadId: ref.id, campo: current ? 'ficha' : 'alta', valorNuevo: nombre,
+      descripcion: current?.fichaId ? `actualizó la ficha del entrenador ${nombre}` : `registró al entrenador ${nombre}`,
+    });
+    await batch.commit();
+    await this.load(true);
+  }
+
+  async setTrainerActive(trainer: TrainerView, activo: boolean): Promise<void> {
+    if (!trainer.fichaId) throw new Error('Primero guarda la ficha del entrenador.');
+    if (!activo && trainer.clases > 0) throw new Error(`${trainer.nombre} tiene ${trainer.clases} clase(s) asignada(s). Asígnalas a otro entrenador antes de desactivarlo.`);
+    const { db, fs } = await this.firebase.firestore();
+    await fs.updateDoc(fs.doc(db, 'entrenadores', trainer.fichaId), { activo });
     await this.load(true);
   }
 
@@ -509,7 +654,7 @@ export class AcademyService {
       }
       const studentUpdates: Record<string, string> = {};
       const fields: Array<[keyof StudentChanges, keyof StudentView, string]> = [
-        ['nombres', 'nombres', 'nombres'], ['apellidos', 'apellidos', 'apellidos'], ['dni', 'dni', 'DNI'],
+        ['nombres', 'nombres', 'nombres'], ['apellidos', 'apellidos', 'apellidos'], ['dni', 'dni', 'DNI'], ['telefono', 'telefono', 'el celular'],
       ];
       for (const [key, current, label] of fields) {
         const value = changes[key].trim();

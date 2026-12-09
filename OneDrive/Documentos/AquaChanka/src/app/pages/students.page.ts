@@ -58,7 +58,7 @@ export class StudentsPage implements OnInit {
   // Panel lateral (ver / editar) y modal de baja
   protected readonly drawer = signal<{ student: StudentView; mode: 'view' | 'edit' } | null>(null);
   protected readonly history = signal<HistoryEntry[] | null>(null);
-  protected edit: StudentChanges = { nombres: '', apellidos: '', dni: '', apoderadoNombre: '', apoderadoTelefono: '', claseId: '' };
+  protected edit: StudentChanges = { nombres: '', apellidos: '', dni: '', telefono: '', apoderadoNombre: '', apoderadoTelefono: '', claseId: '' };
   protected editNivel = '';
   protected readonly withdrawing = signal<StudentView | null>(null);
   protected motivoId = '';
@@ -85,8 +85,8 @@ export class StudentsPage implements OnInit {
     this.error.set('');
     this.notice.set('');
     this.edit = {
-      nombres: student.nombres, apellidos: student.apellidos, dni: student.dni,
-      apoderadoNombre: student.apoderadoNombre === 'Sin apoderado registrado' ? '' : student.apoderadoNombre,
+      nombres: student.nombres, apellidos: student.apellidos, dni: student.dni, telefono: student.telefono,
+      apoderadoNombre: student.apoderadoId ? student.apoderadoNombre : '',
       apoderadoTelefono: student.apoderadoTelefono, claseId: student.clase?.id ?? '',
     };
     this.editNivel = student.nivel;
@@ -146,8 +146,8 @@ export class StudentsPage implements OnInit {
 
   protected exportExcel(): void {
     downloadCsv(`matriculados-${isoDate()}.csv`,
-      ['Alumno', 'DNI', 'Apoderado', 'Celular apoderado', 'Sede', 'Nivel', 'Horario', 'Clases usadas', 'Clases del paquete', 'Inicio', 'Vence', 'Total S/', 'Pagado S/', 'Saldo S/', 'Estado'],
-      this.filtered().map((item) => [item.nombre, item.dni, item.apoderadoNombre, item.apoderadoTelefono, item.sede, item.nivel, item.horario,
+      ['Alumno', 'DNI', 'Apoderado', 'Celular de contacto', 'Sede', 'Nivel', 'Horario', 'Clases usadas', 'Clases del paquete', 'Inicio', 'Vence', 'Total S/', 'Pagado S/', 'Saldo S/', 'Estado'],
+      this.filtered().map((item) => [item.nombre, item.dni, item.apoderadoNombre, item.contactoTelefono, item.sede, item.nivel, item.horario,
         item.clasesUsadas, item.cantidadClases, dateDmy(item.fechaInicio), dateDmy(item.fechaVencimiento), item.montoTotal.toFixed(2), item.pagado.toFixed(2), item.saldo.toFixed(2), PAYMENT_CHIPS[item.chip].label]));
   }
 

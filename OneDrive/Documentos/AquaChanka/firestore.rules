@@ -54,6 +54,13 @@ service cloud.firestore {
       allow update: if isAdmin();
       allow delete: if false;
     }
+    // Fichas de entrenadores (pueden no tener cuenta en la app): las gestiona el administrador.
+    match /entrenadores/{entrenadorId} {
+      allow read: if isAttendanceStaff();
+      allow create, update: if isAdmin() && request.resource.data.nombres is string
+        && request.resource.data.sedes is list;
+      allow delete: if false;
+    }
     match /clases/{claseId} {
       allow read: if isAttendanceStaff() || (activeUser()
         && userProfile().rol == 'ENTRENADOR'

@@ -53,3 +53,22 @@
   .seg button { width: 34px; }
   .students .avatar { width: 34px; height: 34px; font-size: 12px; }
 }
+/* ---- Laptop / escritorio (administración y encargada) ---- */
+@media (min-width: 1000px) {
+  .coach { max-width: none; padding: 28px 32px 40px; }
+  .hello { margin-top: 0; }
+  .hello h1 { font-size: 24px; }
+  .toolbar { display: flex; gap: 16px; align-items: stretch; margin-bottom: 22px; }
+  .toolbar .week { flex: 1 1 auto; max-width: 720px; margin: 0; }
+  .toolbar .sede-pick { flex: 0 0 300px; margin: 0; height: auto; min-height: 64px; }
+  .class-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  .class-grid .class-card { margin: 0; }
+  .install { max-width: 720px; }
+  .mobile-top { margin-bottom: 20px; }
+  .mobile-top h1 { font-size: 22px; }
+  .mark-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-areas: 'main summary' 'main actions' 'main .'; gap: 16px 24px; align-items: start; }
+  .mark-layout .summary { grid-area: summary; flex-direction: column; align-items: flex-start; gap: 12px; padding: 18px; }
+  .mark-main { grid-area: main; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 6px 20px 10px; }
+  .mark-actions { grid-area: actions; position: sticky; top: 20px; }
+  .done-wrap { max-width: 620px; margin: 24px auto 0; }
+}

@@ -7,3 +7,5 @@
 .facts dt { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .3px; }
 .facts dd { margin: 4px 0 0; font-size: 14px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .lh { line-height: 1.6; }
+.debe { display: block; margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--red-ink); white-space: nowrap; }
+.txt-red { color: var(--red-ink); }

@@ -82,7 +82,7 @@ svg { flex-shrink: 0; }
 .iconbtn .dot { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; border-radius: 99px; background: var(--red); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; padding: 0 4px; }
 
 /* ---------- Formularios ---------- */
-.fld { display: grid; gap: 6px; margin-bottom: 14px; min-width: 0; }
+.fld { display: grid; gap: 6px; margin-bottom: 14px; min-width: 0; align-content: start; }
 .fld > span, .label { font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .input, .fld input, .fld select, .fld textarea, .select {
   width: 100%; min-width: 0; height: 46px; border: 1px solid var(--line-2); border-radius: 12px; background: #fff; padding: 0 14px; font-size: 15px; color: var(--ink); outline: none;

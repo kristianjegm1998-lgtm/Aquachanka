@@ -1,15 +1,21 @@
 import { inject, Injectable } from '@angular/core';
 import { AcademyService, ClassView, DiscountView, TariffView } from './academy.service';
 import { AuthService } from './auth.service';
-import { ADELANTO_PORCENTAJE, DIAS_PARA_COMPLETAR_SALDO } from './catalog';
+import { ADELANTO_PORCENTAJE, DIAS_PARA_COMPLETAR_SALDO, MAYORIA_DE_EDAD } from './catalog';
 import { FirebaseService } from './firebase.service';
 import type { PaymentMethod } from './models';
-import { addDays, isoDate, round2 } from './utils';
+import { addDays, ageFrom, isoDate, round2 } from './utils';
 
 export interface EnrollmentForm {
   apoderado: { nombreCompleto: string; dni: string; celular: string; correo: string };
   alumno: { nombres: string; apellidos: string; dni: string; fechaNacimiento: string; direccion: string; telefono: string };
   consentimiento: boolean;
+}
+
+/** Solo los menores de edad (o sin fecha de nacimiento) se matriculan con apoderado. */
+export function needsGuardian(fechaNacimiento: string): boolean {
+  const age = ageFrom(fechaNacimiento);
+  return age === null || age < MAYORIA_DE_EDAD;
 }
 
 export interface ExistingStudent {
@@ -44,7 +50,8 @@ export interface ConfirmResult {
   matriculaId: string;
   codigo: string;
   alumnoNombre: string;
-  apoderadoCelular: string;
+  /** Celular del apoderado (menor de edad) o del propio alumno (mayor de edad). */
+  contactoCelular: string;
   clase: ClassView;
   fechaInicio: string;
   fechaVencimiento: string;
@@ -134,13 +141,9 @@ export class EnrollmentService {
     };
   }
 
-  /** Tarifa vigente según sede, nivel y frecuencia, con el descuento autorizado (RF03, RF04). */
+  /** Mensualidad según sede y frecuencia (tarifa registrada u oficial), con el descuento autorizado (RF03, RF04). */
   quote(tariffs: TariffView[], clase: ClassView, fechaInicio: string, discount?: DiscountView): Quote | null {
-    const frecuencia = clase.diasSemana.length;
-    const tariff = tariffs
-      .filter((item) => item.sedeNombre === clase.sedeNombre && item.nivelNombre === clase.nivelNombre
-        && item.frecuenciaSemanal === frecuencia && item.vigenteDesde <= fechaInicio)
-      .sort((a, b) => b.vigenteDesde.localeCompare(a.vigenteDesde))[0];
+    const tariff = this.academy.tariffFor(tariffs, clase.sedeNombre, clase.nivelNombre, clase.diasSemana.length, fechaInicio);
     if (!tariff) return null;
     const base = round2(tariff.monto);
     const discountAmount = discount ? round2(base * discount.porcentaje / 100) : 0;
@@ -176,15 +179,17 @@ export class EnrollmentService {
     const previous = input.existing?.previousEnrollments ?? [];
     const alreadyInClass = previous.some((item) => item.claseId === clase.id);
     const studentName = `${input.form.alumno.nombres.trim()} ${input.form.alumno.apellidos.trim()}`.trim();
+    const withGuardian = needsGuardian(input.form.alumno.fechaNacimiento);
+    if (!withGuardian && !input.form.alumno.telefono.trim()) throw new Error('Registra el celular del alumno: es mayor de edad y no tiene apoderado.');
 
     await fs.runTransaction(db, async (tx) => {
       const classSnap = await tx.get(classRef);
-      const tariffSnap = await tx.get(fs.doc(db, 'tarifas', quote.tariff.id));
+      const tariffSnap = quote.tariff.oficial ? null : await tx.get(fs.doc(db, 'tarifas', quote.tariff.id));
       const discountSnap = quote.discount ? await tx.get(fs.doc(db, 'descuentos', quote.discount.id)) : null;
       const oldClassSnaps = await Promise.all(previous.filter((item) => item.claseId && item.claseId !== clase.id)
         .map((item) => tx.get(fs.doc(db, 'clases', item.claseId))));
       if (!classSnap.exists() || classSnap.data()['activa'] !== true) throw new Error('La clase elegida ya no está activa.');
-      if (!tariffSnap.exists() || tariffSnap.data()['activa'] !== true) throw new Error('La tarifa ya no está vigente. Actualiza la página.');
+      if (tariffSnap && (!tariffSnap.exists() || tariffSnap.data()['activa'] !== true)) throw new Error('La tarifa ya no está vigente. Actualiza la página.');
       if (discountSnap && (!discountSnap.exists() || discountSnap.data()['activo'] !== true)) throw new Error('El descuento elegido ya no está vigente.');
       const inscritos = Math.max(Number(classSnap.data()['inscritos'] ?? 0), clase.inscritos);
       if (!alreadyInClass && clase.cupoMaximo !== null && inscritos >= clase.cupoMaximo) {
@@ -203,16 +208,19 @@ export class EnrollmentService {
       const apoderado = input.form.apoderado;
       tx.set(studentRef, {
         dni: alumno.dni.trim(), nombres: alumno.nombres.trim(), apellidos: alumno.apellidos.trim(), fechaNacimiento: alumno.fechaNacimiento,
-        direccion: alumno.direccion.trim(), telefono: alumno.telefono.trim(), activo: true, apoderadoIds: [guardianRef.id],
+        direccion: alumno.direccion.trim(), telefono: alumno.telefono.trim(), activo: true,
+        ...(withGuardian ? { apoderadoIds: fs.arrayUnion(guardianRef.id) } : input.existing ? {} : { apoderadoIds: [] }),
         consentimientoDatos: true, consentimientoFecha: new Date().toISOString(),
         ...(input.existing ? {} : { creadoEn: fs.serverTimestamp() }),
       }, { merge: true });
-      tx.set(guardianRef, {
-        nombres: apoderado.nombreCompleto.trim(), apellidos: '', dni: apoderado.dni.trim(), telefono: apoderado.celular.trim(),
-        correo: apoderado.correo.trim(), parentesco: 'Apoderado', alumnoIds: fs.arrayUnion(studentRef.id),
-      }, { merge: true });
+      if (withGuardian) {
+        tx.set(guardianRef, {
+          nombres: apoderado.nombreCompleto.trim(), apellidos: '', dni: apoderado.dni.trim(), telefono: apoderado.celular.trim(),
+          correo: apoderado.correo.trim(), parentesco: 'Apoderado', alumnoIds: fs.arrayUnion(studentRef.id),
+        }, { merge: true });
+      }
       tx.set(enrollmentRef, {
-        codigo, alumnoId: studentRef.id, apoderadoId: guardianRef.id, claseId: clase.id, tarifaId: quote.tariff.id,
+        codigo, alumnoId: studentRef.id, apoderadoId: withGuardian ? guardianRef.id : '', claseId: clase.id, tarifaId: quote.tariff.id || `OFICIAL_${clase.sedeNombre}_${clase.diasSemana.length}`,
         sedeNombre: clase.sedeNombre, nivelNombre: clase.nivelNombre, frecuenciaSemanal: clase.diasSemana.length,
         descuentoId: quote.discount?.id ?? '', descuentoPorcentaje: quote.discount?.porcentaje ?? 0,
         montoBase: quote.base, montoDescuento: quote.discountAmount, montoTotal: quote.total,
@@ -240,7 +248,7 @@ export class EnrollmentService {
     });
     void this.academy.load(true);
     return {
-      matriculaId: enrollmentRef.id, codigo, alumnoNombre: studentName, apoderadoCelular: input.form.apoderado.celular, clase,
+      matriculaId: enrollmentRef.id, codigo, alumnoNombre: studentName, contactoCelular: withGuardian ? input.form.apoderado.celular : input.form.alumno.telefono, clase,
       fechaInicio: input.fechaInicio, fechaVencimiento, cantidadClases: quote.tariff.cantidadClases,
       total: quote.total, pagado, saldo, fechaLimiteSaldo,
     };

@@ -31,7 +31,7 @@
               <td>{{ item.horario }}</td>
               <td>{{ item.cantidadClases ? item.clasesUsadas + '/' + item.cantidadClases : '—' }}</td>
               <td>{{ dateDm(item.fechaVencimiento) }}</td>
-              <td><span class="chip" [class]="chips[item.chip].css">{{ chips[item.chip].label }}</span></td>
+              <td><span class="chip" [class]="chips[item.chip].css">{{ chips[item.chip].label }}</span>@if (item.saldo > 0) {<small class="debe">Debe {{ money(item.saldo) }}</small>}</td>
               <td>
                 <div class="act">
                   <button class="iconbtn sm" type="button" title="Ver" aria-label="Ver alumno" (click)="openDrawer(item, 'view')"><app-icon name="eye" [size]="16" /></button>
@@ -77,8 +77,13 @@
           </div>
           <p class="xsmall muted hint">Solo se muestran horarios con la misma frecuencia del paquete pagado. El cambio libera el cupo anterior.</p>
         }
-        <h3 class="sub">Apoderado</h3>
-        <div class="grid-2"><label class="fld"><span>Nombre completo</span><input name="apoderado" [(ngModel)]="edit.apoderadoNombre" required></label><label class="fld"><span>Celular</span><input name="celular" type="tel" [(ngModel)]="edit.apoderadoTelefono" required pattern="9[0-9]{8}" maxlength="9"></label></div>
+        @if (d.student.apoderadoId) {
+          <h3 class="sub">Apoderado</h3>
+          <div class="grid-2"><label class="fld"><span>Nombre completo</span><input name="apoderado" [(ngModel)]="edit.apoderadoNombre" required></label><label class="fld"><span>Celular</span><input name="celular" type="tel" [(ngModel)]="edit.apoderadoTelefono" required pattern="9[0-9]{8}" maxlength="9"></label></div>
+        } @else {
+          <h3 class="sub">Contacto del alumno <span class="chip c-gray">Mayor de edad</span></h3>
+          <label class="fld"><span>Celular</span><input name="telefono" type="tel" [(ngModel)]="edit.telefono" required pattern="9[0-9]{8}" maxlength="9"></label>
+        }
       } @else {
         <dl class="facts">
           <div><dt>DNI</dt><dd>{{ d.student.dni || '—' }}</dd></div>
@@ -88,9 +93,13 @@
           <div><dt>Entrenador</dt><dd>{{ d.student.clase?.entrenadorNombre || '—' }}</dd></div>
           <div><dt>Vigencia</dt><dd>{{ dateDmy(d.student.fechaInicio) }} al {{ dateDmy(d.student.fechaVencimiento) }}</dd></div>
           <div><dt>Clases</dt><dd>{{ d.student.clasesUsadas }} de {{ d.student.cantidadClases || '—' }}</dd></div>
-          <div><dt>Pago</dt><dd>{{ money(d.student.pagado) }} de {{ money(d.student.montoTotal) }} <span class="chip" [class]="chips[d.student.chip].css">{{ chips[d.student.chip].label }}</span></dd></div>
+          <div><dt>Pago</dt><dd>{{ money(d.student.pagado) }} de {{ money(d.student.montoTotal) }}@if (d.student.saldo > 0) { · <b class="txt-red">debe {{ money(d.student.saldo) }}</b>} <span class="chip" [class]="chips[d.student.chip].css">{{ chips[d.student.chip].label }}</span></dd></div>
           <div><dt>Última asistencia</dt><dd>{{ dateDmy(d.student.ultimaAsistencia) }}</dd></div>
-          <div class="wide"><dt>Apoderado</dt><dd>{{ d.student.apoderadoNombre }} · DNI {{ d.student.apoderadoDni || '—' }} · {{ d.student.apoderadoTelefono || 'sin celular' }}{{ d.student.apoderadoCorreo ? ' · ' + d.student.apoderadoCorreo : '' }}</dd></div>
+          @if (d.student.apoderadoId) {
+            <div class="wide"><dt>Apoderado</dt><dd>{{ d.student.apoderadoNombre }} · DNI {{ d.student.apoderadoDni || '—' }} · {{ d.student.apoderadoTelefono || 'sin celular' }}{{ d.student.apoderadoCorreo ? ' · ' + d.student.apoderadoCorreo : '' }}</dd></div>
+          } @else {
+            <div class="wide"><dt>Contacto</dt><dd>{{ d.student.mayorDeEdad ? 'Mayor de edad, sin apoderado' : 'Sin apoderado registrado' }} · celular {{ d.student.telefono || '—' }}</dd></div>
+          }
         </dl>
       }
       <section class="history">

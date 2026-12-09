@@ -15,11 +15,25 @@ export const NIVELES: ReadonlyArray<{ nombre: string; cupo: number | null }> = [
   { nombre: 'Competitivo', cupo: null },
 ];
 
+/**
+ * Mensualidad oficial por sede y veces por semana (indicada por la academia).
+ * Cada mes son 4 semanas: 2×/sem = 8 clases, 3×/sem = 12, 4×/sem = 16, 5×/sem = 20.
+ * Desde Clases y cupos → Tarifas el administrador puede registrar un precio distinto.
+ */
+export const TARIFAS_OFICIALES: Readonly<Record<string, ReadonlyArray<{ frecuenciaSemanal: number; monto: number }>>> = {
+  Salinas: [{ frecuenciaSemanal: 2, monto: 170 }, { frecuenciaSemanal: 3, monto: 220 }, { frecuenciaSemanal: 4, monto: 290 }],
+  Andahuaylas: [{ frecuenciaSemanal: 2, monto: 130 }, { frecuenciaSemanal: 3, monto: 170 }, { frecuenciaSemanal: 4, monto: 220 }],
+  Abancay: [{ frecuenciaSemanal: 2, monto: 110 }, { frecuenciaSemanal: 3, monto: 140 }, { frecuenciaSemanal: 5, monto: 180 }],
+};
+
+export const SEMANAS_POR_MES = 4;
+
 /** Paquetes mensuales: la cantidad de días de la clase define el paquete. */
-export const PAQUETES: ReadonlyArray<{ frecuenciaSemanal: number; cantidadClases: number }> = [
-  { frecuenciaSemanal: 2, cantidadClases: 8 },
-  { frecuenciaSemanal: 3, cantidadClases: 12 },
-];
+export const PAQUETES: ReadonlyArray<{ frecuenciaSemanal: number; cantidadClases: number }> = [2, 3, 4, 5]
+  .map((frecuenciaSemanal) => ({ frecuenciaSemanal, cantidadClases: frecuenciaSemanal * SEMANAS_POR_MES }));
+
+/** Edad desde la que el alumno se matricula sin apoderado. */
+export const MAYORIA_DE_EDAD = 18;
 
 export const DIAS_SEMANA = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'] as const;
 
@@ -54,6 +68,17 @@ export function cupoPorNivel(nivel: string): number | null {
 
 export function paquetePorFrecuencia(frecuencia: number) {
   return PAQUETES.find((item) => item.frecuenciaSemanal === frecuencia);
+}
+
+/** Paquetes que ofrece una sede (según su tabla de precios), con el monto oficial. */
+export function paquetesDeSede(sede: string): Array<{ frecuenciaSemanal: number; cantidadClases: number; monto: number }> {
+  return (TARIFAS_OFICIALES[sede] ?? []).map((item) => ({ ...item, cantidadClases: item.frecuenciaSemanal * SEMANAS_POR_MES }));
+}
+
+/** "2 o 3" · "2, 3 o 4": veces por semana que admite la sede. */
+export function frecuenciasTexto(sede: string): string {
+  const values = paquetesDeSede(sede).map((item) => String(item.frecuenciaSemanal));
+  return values.length > 1 ? `${values.slice(0, -1).join(', ')} o ${values[values.length - 1]}` : values[0] ?? '';
 }
 
 export function medioPagoNombre(id: string): string {
