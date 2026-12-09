@@ -17,6 +17,10 @@
           </a>
         }
       </nav>
+      @if (!pwa.isInstalled()) {
+        <button type="button" class="nav get-app-nav" (click)="pwa.install()"><app-icon name="download" [size]="19" />Descargar la app</button>
+        @if (pwa.message()) {<p class="side-msg" role="status">{{ pwa.message() }}</p>}
+      }
       <div class="side-user">
         <span class="avatar sm user-avatar">{{ userInitials() }}</span>
         <div class="side-user-text"><strong>{{ auth.roleLabel() }}</strong><small>{{ auth.displayName() }}</small></div>
@@ -26,6 +30,14 @@
     <main class="main-content">
       <router-outlet />
     </main>
+    @if (!pwa.isInstalled() && !installBarClosed()) {
+      <div class="install-bar no-print" role="region" aria-label="Descargar la app">
+        <img src="icons/icon-96x96.png" alt="" width="40" height="40">
+        <div class="install-text"><strong>App AquaChanka</strong><small>{{ pwa.message() || 'Instálala en tu celular para entrar más rápido.' }}</small></div>
+        <button type="button" class="btn sm" (click)="pwa.install()">Descargar</button>
+        <button type="button" class="install-close" (click)="closeInstallBar()" aria-label="Cerrar"><app-icon name="close" [size]="18" /></button>
+      </div>
+    }
   </div>
 } @else {
   <section class="login">
@@ -35,6 +47,10 @@
         <p class="eyebrow">Academia de Natación</p>
         <h1>AquaChanka</h1>
         <p class="lead">Matrículas, pagos y asistencias en un solo lugar.</p>
+        @if (!pwa.isInstalled()) {
+          <button type="button" class="get-app" (click)="pwa.install()"><app-icon name="download" [size]="18" />Descargar la app</button>
+          @if (pwa.message()) {<p class="get-app-msg" role="status">{{ pwa.message() }}</p>}
+        }
         <ul class="highlights">
           <li><app-icon name="users" [size]="18" />Matrícula en 3 pasos</li>
           <li><app-icon name="checkSquare" [size]="18" />Asistencia desde el celular</li>

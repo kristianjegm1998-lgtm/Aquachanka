@@ -68,3 +68,22 @@
   .login-card h2 { font-size: 30px; }
 }
 
+
+/* ---------- Descargar la app (PWA) ---------- */
+.get-app { margin-top: 20px; display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 20px; border-radius: 999px; border: 0; background: #ffe14d; color: var(--navy); font-size: 15px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 20px rgba(0, 0, 0, .25); }
+.get-app:hover { background: #fff; }
+.get-app-msg { margin-top: 10px; font-size: 14px; padding: 10px 14px; border-radius: 12px; background: rgba(255, 255, 255, .15); max-width: 420px; }
+.get-app-nav { width: 100%; border: 1px dashed #4d7590; background: transparent; cursor: pointer; text-align: left; }
+.side-msg { font-size: 12px; color: #d6e4ee; margin: 6px 12px 0; line-height: 1.4; }
+.get-app-nav { margin-top: auto; }
+.get-app-nav ~ .side-user { margin-top: 12px; }
+.install-bar { display: none; }
+@media (max-width: 900px) {
+  .install-bar { display: flex; align-items: center; gap: 10px; position: fixed; left: 10px; right: 10px; bottom: 10px; z-index: 20; padding: 10px 10px 10px 12px; border-radius: 16px; background: #fff; border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(13, 43, 62, .22); }
+  .install-bar img { border-radius: 50%; flex: none; }
+  .install-text { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
+  .install-text strong { font-size: 14px; }
+  .install-text small { font-size: 12px; color: var(--muted); }
+  .install-close { border: 0; background: none; color: var(--muted); padding: 6px; border-radius: 8px; display: grid; }
+  .main-content { padding-bottom: 84px; }
+}

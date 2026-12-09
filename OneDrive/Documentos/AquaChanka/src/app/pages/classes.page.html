@@ -175,16 +175,16 @@
     @case ('descuentos') {
       <div class="layout">
         <section class="card">
-          <div class="card-head"><div><h2>Descuentos autorizados</h2><p>Se ofrecen al registrar la matrícula si la fecha de inicio está dentro de su vigencia.</p></div></div>
+          <div class="card-head"><div><h2>Descuentos autorizados</h2><p>Aparecen como botones en la matrícula para aplicarlos con un clic.</p></div></div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Descuento</th><th>%</th><th>Vigencia</th><th>Autorizó</th><th></th></tr></thead>
+              <thead><tr><th>Descuento</th><th>%</th><th>Cuándo aplica</th><th>Autorizó</th><th></th></tr></thead>
               <tbody>
                 @for (item of academy.snapshot()?.discounts ?? []; track item.id) {
                   <tr>
-                    <td><strong>{{ item.nombre }}</strong><small class="block muted">{{ tipoNombre(item.tipo) }}</small></td>
+                    <td><strong>{{ item.nombre }}</strong></td>
                     <td><span class="chip c-green">−{{ item.porcentaje }} %</span></td>
-                    <td>{{ dateDmy(item.vigenteDesde) }} {{ item.vigenteHasta ? '– ' + dateDmy(item.vigenteHasta) : 'en adelante' }}</td>
+                    <td>{{ vigencia(item) }}</td>
                     <td class="muted">{{ item.autorizadoPorNombre }}</td>
                     <td><button class="btn xs sec" type="button" (click)="deactivate(item.id)" [disabled]="saving()">Desactivar</button></td>
                   </tr>
@@ -197,15 +197,29 @@
         </section>
         <form class="card card-pad" #discountRef="ngForm" (ngSubmit)="createDiscount(discountRef)">
           <h2 class="form-title">Nuevo descuento</h2>
-          <p class="small muted bottom14">Queda registrado con tu usuario como autorización.</p>
-          <label class="fld"><span>Tipo</span><select name="tipo" [(ngModel)]="discountForm.tipo" required><option value="" disabled>Elegir</option>@for (item of tipos; track item.id) {<option [value]="item.id">{{ item.nombre }}</option>}</select></label>
-          <label class="fld"><span>Nombre visible</span><input name="nombre" [(ngModel)]="discountForm.nombre" required placeholder="Ej. Descuento por hermanos"></label>
-          <label class="fld"><span>Porcentaje</span><input type="number" name="porcentaje" [(ngModel)]="discountForm.porcentaje" min="1" max="99" required></label>
-          <div class="grid-2">
-            <label class="fld"><span>Desde</span><input type="date" name="desde" [(ngModel)]="discountForm.vigenteDesde" required></label>
-            <label class="fld"><span>Hasta (opcional)</span><input type="date" name="hasta" [(ngModel)]="discountForm.vigenteHasta"></label>
+          <p class="small muted bottom14">Después solo lo eliges al matricular y el total se calcula solo.</p>
+          <p class="label">Elige uno rápido o escribe el nombre</p>
+          <div class="pills bottom14">
+            @for (item of presets; track item) {<button type="button" class="pill" [class.on]="discountForm.nombre === item" (click)="discountForm.nombre = item">{{ item }}</button>}
           </div>
-          <button class="btn sm block" type="submit" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Autorizar descuento' }}</button>
+          <label class="fld"><span>Nombre</span><input name="nombre" [(ngModel)]="discountForm.nombre" required placeholder="Ej. Hermanos"></label>
+          <p class="label">Porcentaje de descuento</p>
+          <div class="pills bottom8">
+            @for (p of porcentajes; track p) {<button type="button" class="pill" [class.on]="+discountForm.porcentaje === p" (click)="discountForm.porcentaje = p">{{ p }} %</button>}
+          </div>
+          <label class="fld"><span>Otro porcentaje</span><input type="number" name="porcentaje" [(ngModel)]="discountForm.porcentaje" min="1" max="99" required></label>
+          <p class="label">¿Cuándo se puede usar?</p>
+          <div class="pills bottom14">
+            <button type="button" class="pill" [class.on]="!discountForm.temporada" (click)="discountForm.temporada = false">Siempre</button>
+            <button type="button" class="pill" [class.on]="discountForm.temporada" (click)="discountForm.temporada = true">Solo en una temporada</button>
+          </div>
+          @if (discountForm.temporada) {
+            <div class="grid-2">
+              <label class="fld"><span>Desde</span><input type="date" name="desde" [(ngModel)]="discountForm.vigenteDesde" required></label>
+              <label class="fld"><span>Hasta</span><input type="date" name="hasta" [(ngModel)]="discountForm.vigenteHasta" required></label>
+            </div>
+          }
+          <button class="btn sm block" type="submit" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Guardar descuento' }}</button>
         </form>
       </div>
     }

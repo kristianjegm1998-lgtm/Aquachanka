@@ -83,7 +83,7 @@
         @for (pack of packs(); track pack.frecuenciaSemanal) {
           <div class="opt pack" [class.sel]="packSelected(pack.frecuenciaSemanal)" [class.off]="!!selectedClass() && !packSelected(pack.frecuenciaSemanal)">
             <span><strong>{{ pack.frecuenciaSemanal }} veces por semana</strong><small>{{ pack.cantidadClases }} clases al mes</small></span>
-            <b class="price">{{ money(pack.monto) }}</b>
+            <span class="price-box"><b class="price">{{ money(pack.final) }}</b>@if (discount()) {<s class="old">{{ money(pack.monto) }}</s>}</span>
           </div>
         }
       </div>
@@ -109,6 +109,9 @@
         </div>
       }
       <p class="small muted bottom14">El cupo depende del nivel: {{ cupoHint() }}.</p>
+
+      <p class="label top8">¿Tiene descuento?</p>
+      <ng-container [ngTemplateOutlet]="discountPills" />
       @if (error()) {<p class="notice error bottom14" role="alert">{{ error() }}</p>}
       <div class="foot-actions"><button class="btn sec" type="button" (click)="back()">Atrás</button><button class="btn" type="button" [disabled]="!selectedClass()" (click)="continueClass()">Continuar<app-icon name="chevronRight" /></button></div>
     }
@@ -122,14 +125,8 @@
           @if (q.discount) {<div class="row-between"><span class="muted">{{ q.discount.nombre }} <span class="chip c-green">−{{ q.discount.porcentaje }} %</span></span><span class="txt-green">− {{ money(q.discountAmount) }}</span></div>}
           <div class="row-between total"><strong>Total mensualidad</strong><strong class="big">{{ money(q.total) }}</strong></div>
         </section>
-        @if (discounts().length) {
-          <label class="fld top14"><span>Descuento autorizado</span>
-            <select name="descuento" [ngModel]="discountId()" (ngModelChange)="discountId.set($event)">
-              <option value="">Sin descuento</option>
-              @for (item of discounts(); track item.id) {<option [value]="item.id">{{ discountLabel(item) }}</option>}
-            </select>
-          </label>
-        }
+        <p class="label top14">Descuento</p>
+        <ng-container [ngTemplateOutlet]="discountPills" />
         <p class="label top14">Medio de pago</p>
         <div class="pay-methods" role="group" aria-label="Medio de pago">
           @for (item of medios; track item.id) {<button type="button" class="pay" [class.sel]="medio() === item.id" (click)="medio.set(item.id)">{{ item.nombre }}</button>}
@@ -197,6 +194,9 @@
         <div><dt>Paquete</dt><dd>@if (quote(); as q) { {{ q.tariff.cantidadClases }} clases<small>{{ q.tariff.frecuenciaSemanal }} veces por semana</small>} @else {—}</dd></div>
         <div><dt>Inicio</dt><dd>{{ step() > 1 ? dateDmy(fechaInicio) : '—' }}</dd></div>
       </dl>
+      @if (quote()?.discount; as d) {
+        <div class="side-disc"><span>Precio normal <s>{{ money(quote()!.base) }}</s></span><span class="txt-green">{{ d.nombre }} −{{ d.porcentaje }} %</span></div>
+      }
       <div class="side-total">
         <span>Mensualidad</span>
         <strong>{{ quote() ? money(quote()!.total) : '—' }}</strong>
@@ -206,3 +206,19 @@
   }
   </div>
 </div>
+
+<ng-template #discountPills>
+  @if (discounts().length) {
+    <div class="pills bottom8" role="group" aria-label="Descuento">
+      <button type="button" class="pill" [class.on]="!discountId()" (click)="discountId.set('')">Sin descuento</button>
+      @for (item of discounts(); track item.id) {
+        <button type="button" class="pill" [class.on]="discountId() === item.id" [attr.aria-pressed]="discountId() === item.id" (click)="pickDiscount(item.id)">{{ item.nombre }} <span class="pct">−{{ item.porcentaje }} %</span></button>
+      }
+    </div>
+    @if (quote(); as q) {
+      @if (q.discount) {<p class="small bottom14">Paga <b class="txt-green">{{ money(q.total) }}</b> en vez de <s>{{ money(q.base) }}</s> · ahorra {{ money(q.discountAmount) }}</p>}
+    } @else if (discount()) {<p class="xsmall muted bottom14">Elige el horario para ver el total con descuento.</p>}
+  } @else {
+    <p class="xsmall muted bottom14">No hay descuentos activos. Agrégalos en <a routerLink="/administracion/clases" [queryParams]="{ tab: 'descuentos' }">Clases y cupos → Descuentos</a>.</p>
+  }
+</ng-template>

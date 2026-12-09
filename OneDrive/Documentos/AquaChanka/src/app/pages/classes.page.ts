@@ -1,7 +1,8 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
-import { AcademyService, ClassView, NewClassInput, TrainerInput, TrainerView } from '../core/academy.service';
-import { cupoPorNivel, DIAS_SEMANA, frecuenciasTexto, NIVELES, paquetesDeSede, SEDES, TIPOS_DESCUENTO } from '../core/catalog';
+import { ActivatedRoute } from '@angular/router';
+import { AcademyService, ClassView, DiscountView, NewClassInput, TrainerInput, TrainerView } from '../core/academy.service';
+import { cupoPorNivel, DIAS_SEMANA, frecuenciasTexto, NIVELES, paquetesDeSede, SEDES } from '../core/catalog';
 import type { DiscountType } from '../core/models';
 import { avatarClass, dateDmy, errorMessage, initials, isoDate, money, sortDays, time12 } from '../core/utils';
 import { IconComponent } from '../ui/icon.component';
@@ -16,6 +17,7 @@ type Tab = 'clases' | 'entrenadores' | 'tarifas' | 'descuentos';
 })
 export class ClassesPage implements OnInit {
   protected readonly academy = inject(AcademyService);
+  private readonly route = inject(ActivatedRoute);
   protected readonly sedes = SEDES;
   protected readonly niveles = NIVELES;
   protected readonly dias = DIAS_SEMANA;
@@ -23,7 +25,6 @@ export class ClassesPage implements OnInit {
   protected readonly frecuenciasTexto = frecuenciasTexto;
   protected readonly initials = initials;
   protected readonly avatarClass = avatarClass;
-  protected readonly tipos = TIPOS_DESCUENTO;
   protected readonly money = money;
   protected readonly dateDmy = dateDmy;
   protected readonly time12 = time12;
@@ -43,7 +44,9 @@ export class ClassesPage implements OnInit {
   /** Clase a la que se le cambia el entrenador. */
   protected readonly assigning = signal<ClassView | null>(null);
   protected assignKey = '';
-  protected discountForm = { tipo: '' as DiscountType | '', nombre: '', porcentaje: 10, vigenteDesde: isoDate(), vigenteHasta: '' };
+  protected discountForm = this.emptyDiscount();
+  protected readonly presets = ['Hermanos', 'Dos amigos', 'Campaña de verano', 'Vacaciones útiles'];
+  protected readonly porcentajes = [5, 10, 15, 20, 25];
 
   protected readonly classes = computed(() => (this.academy.snapshot()?.classes ?? [])
     .filter((item) => !this.sedeFilter() || item.sedeNombre === this.sedeFilter())
@@ -58,7 +61,11 @@ export class ClassesPage implements OnInit {
     rows: paquetesDeSede(sede).map((pack) => ({ ...pack, tariff: this.academy.tariffFor(this.academy.snapshot()?.tariffs ?? [], sede, '', pack.frecuenciaSemanal) })),
   })));
 
-  ngOnInit(): void { void this.academy.load(); }
+  ngOnInit(): void {
+    const tab = this.route.snapshot.queryParamMap.get('tab');
+    if (tab === 'clases' || tab === 'entrenadores' || tab === 'tarifas' || tab === 'descuentos') this.tab.set(tab);
+    void this.academy.load();
+  }
 
   protected setTab(tab: Tab): void { this.tab.set(tab); this.message.set(null); }
 
@@ -152,17 +159,31 @@ export class ClassesPage implements OnInit {
 
   protected async createDiscount(formRef: NgForm): Promise<void> {
     const form = this.discountForm;
-    if (formRef.invalid || !form.tipo || form.porcentaje <= 0 || form.porcentaje >= 100) { this.fail('Indica el tipo, un nombre y un porcentaje entre 1 y 99.'); return; }
-    if (form.vigenteHasta && form.vigenteHasta < form.vigenteDesde) { this.fail('La fecha final debe ser posterior a la inicial.'); return; }
-    await this.run(() => this.academy.createDiscount({ ...form, tipo: form.tipo as DiscountType, nombre: form.nombre.trim(), porcentaje: Number(form.porcentaje) }),
-      'Descuento autorizado y registrado con tu usuario.', () => formRef.resetForm({ tipo: '', nombre: '', porcentaje: 10, vigenteDesde: isoDate(), vigenteHasta: '' }));
+    const porcentaje = Number(form.porcentaje);
+    const nombre = form.nombre.trim();
+    if (!nombre || !(porcentaje > 0 && porcentaje < 100)) { this.fail('Escribe un nombre y un porcentaje entre 1 y 99.'); return; }
+    if (form.temporada && (!form.vigenteDesde || !form.vigenteHasta)) { this.fail('Indica desde y hasta qué fecha dura la temporada.'); return; }
+    if (form.temporada && form.vigenteHasta < form.vigenteDesde) { this.fail('La fecha final debe ser posterior a la inicial.'); return; }
+    const tipo: DiscountType = form.temporada ? 'TEMPORADA' : /amig|grupo|conjunt|junt/i.test(nombre) ? 'GRUPO' : 'HERMANOS';
+    await this.run(() => this.academy.createDiscount({
+      tipo, nombre, porcentaje,
+      vigenteDesde: form.temporada ? form.vigenteDesde : '',
+      vigenteHasta: form.temporada ? form.vigenteHasta : '',
+    }), `Descuento “${nombre}” guardado. Ya puedes usarlo al matricular.`, () => { formRef.resetForm(); this.discountForm = this.emptyDiscount(); });
+  }
+
+  private emptyDiscount() { return { nombre: '', porcentaje: 10, temporada: false, vigenteDesde: isoDate(), vigenteHasta: '' }; }
+
+  protected vigencia(item: DiscountView): string {
+    if (!item.vigenteDesde && !item.vigenteHasta) return 'Siempre';
+    if (!item.vigenteHasta) return `Desde ${dateDmy(item.vigenteDesde)}`;
+    return `${item.vigenteDesde ? dateDmy(item.vigenteDesde) + ' – ' : 'Hasta '}${dateDmy(item.vigenteHasta)}`;
   }
 
   protected async deactivate(id: string): Promise<void> {
     await this.run(() => this.academy.deactivateDiscount(id), 'Descuento desactivado.');
   }
 
-  protected tipoNombre(id: string): string { return TIPOS_DESCUENTO.find((item) => item.id === id)?.nombre ?? id; }
 
   private async run(action: () => Promise<void>, ok: string, after?: () => void): Promise<void> {
     this.saving.set(true);

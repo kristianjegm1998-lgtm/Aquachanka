@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { AuthService } from './core/auth.service';
+import { PwaInstallService } from './core/pwa-install.service';
 import { initials } from './core/utils';
 import { SEDES } from './core/catalog';
 import { IconComponent, IconName, LogoComponent } from './ui/icon.component';
@@ -27,6 +28,8 @@ const NAV: NavItem[] = [
 })
 export class App implements OnInit {
   protected readonly auth = inject(AuthService);
+  protected readonly pwa = inject(PwaInstallService);
+  protected readonly installBarClosed = signal(typeof sessionStorage !== 'undefined' && sessionStorage.getItem('aqc-install-bar') === '0');
   private readonly router = inject(Router);
   protected email = '';
   protected password = '';
@@ -48,6 +51,11 @@ export class App implements OnInit {
       const path = this.router.url.split(/[?#]/)[0];
       if (!this.auth.canAccess(path)) void this.router.navigateByUrl(this.auth.homeForRole());
     });
+  }
+
+  protected closeInstallBar(): void {
+    this.installBarClosed.set(true);
+    try { sessionStorage.setItem('aqc-install-bar', '0'); } catch { /* modo privado */ }
   }
 
   ngOnInit(): void { void this.auth.initialize(); }

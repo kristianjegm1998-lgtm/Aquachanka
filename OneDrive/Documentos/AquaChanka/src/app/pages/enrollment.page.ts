@@ -1,7 +1,8 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { AcademyService, ClassView, DiscountView } from '../core/academy.service';
+import { AcademyService, ClassView } from '../core/academy.service';
 import { ADELANTO_PORCENTAJE, frecuenciasTexto, MAYORIA_DE_EDAD, MEDIOS_PAGO, NIVELES, paquetesDeSede, SEDES } from '../core/catalog';
 import { ConfirmResult, EnrollmentForm, EnrollmentService, ExistingStudent, needsGuardian, Quote } from '../core/enrollment.service';
 import type { PaymentMethod } from '../core/models';
@@ -18,7 +19,7 @@ const emptyForm = (): EnrollmentForm => ({
 
 @Component({
   selector: 'app-enrollment-page',
-  imports: [FormsModule, RouterLink, IconComponent],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, IconComponent],
   templateUrl: './enrollment.page.html',
   styleUrl: './enrollment.page.css',
 })
@@ -66,11 +67,12 @@ export class EnrollmentPage implements OnInit {
   protected readonly selectedClass = computed(() => this.classOptions().find((item) => item.id === this.classId()) ?? null);
   protected readonly discounts = computed(() => this.enrollment.validDiscounts(this.academy.snapshot()?.discounts ?? [], this.fechaInicioSignal()));
   private readonly fechaInicioSignal = signal(isoDate());
+  /** Descuento elegido con un clic (hermanos, temporada, etc.). */
+  protected readonly discount = computed(() => this.discounts().find((item) => item.id === this.discountId()) ?? null);
   protected readonly quote = computed<Quote | null>(() => {
     const clase = this.selectedClass();
     if (!clase) return null;
-    const discount = this.discounts().find((item) => item.id === this.discountId());
-    return this.enrollment.quote(this.academy.snapshot()?.tariffs ?? [], clase, this.fechaInicioSignal(), discount);
+    return this.enrollment.quote(this.academy.snapshot()?.tariffs ?? [], clase, this.fechaInicioSignal(), this.discount() ?? undefined);
   });
   protected readonly amountToPay = computed(() => {
     const quote = this.quote();
@@ -83,7 +85,9 @@ export class EnrollmentPage implements OnInit {
   /** Paquetes de la sede elegida con la mensualidad vigente (precio oficial o tarifa registrada). */
   protected readonly packs = computed(() => paquetesDeSede(this.sede()).map((pack) => {
     const tariff = this.academy.tariffFor(this.academy.snapshot()?.tariffs ?? [], this.sede(), this.nivel(), pack.frecuenciaSemanal, this.fechaInicioSignal());
-    return { ...pack, monto: tariff?.monto ?? pack.monto };
+    const monto = tariff?.monto ?? pack.monto;
+    const pct = this.discount()?.porcentaje ?? 0;
+    return { ...pack, monto, final: pct ? Math.round(monto * (100 - pct)) / 100 : monto };
   }));
   protected readonly frecuencias = computed(() => frecuenciasTexto(this.sede()));
   protected studentName(): string { return `${this.form.alumno.nombres} ${this.form.alumno.apellidos}`.trim(); }
@@ -147,7 +151,10 @@ export class EnrollmentPage implements OnInit {
   // ---- Paso 2 ----
   protected setNivel(value: string): void { this.nivel.set(value); this.classId.set(''); }
   protected setSede(value: string): void { this.sede.set(value); this.classId.set(''); }
-  protected setStart(value: string): void { this.fechaInicio = value; this.fechaInicioSignal.set(value); this.discountId.set(''); }
+  protected setStart(value: string): void { this.fechaInicio = value; this.fechaInicioSignal.set(value);
+    if (!this.discount()) this.discountId.set('');
+  }
+  protected pickDiscount(id: string): void { this.discountId.set(this.discountId() === id ? '' : id); }
 
   protected spots(item: ClassView): number | null {
     return item.cupoMaximo === null ? null : Math.max(0, item.cupoMaximo - item.inscritos);
@@ -178,9 +185,6 @@ export class EnrollmentPage implements OnInit {
   }
 
   // ---- Paso 3 ----
-  protected discountLabel(item: DiscountView): string {
-    return `${item.nombre} (−${item.porcentaje} %) · autorizó ${item.autorizadoPorNombre}`;
-  }
 
   protected async confirm(): Promise<void> {
     const clase = this.selectedClass();

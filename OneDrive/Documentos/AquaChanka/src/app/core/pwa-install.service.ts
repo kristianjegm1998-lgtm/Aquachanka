@@ -61,7 +61,7 @@ export class PwaInstallService {
     this.message.set(
       isIPhone
         ? 'En Safari, toca Compartir y luego “Añadir a pantalla de inicio”.'
-        : 'Abre AquaChanka publicada con HTTPS en Chrome y elige “Instalar aplicación” en el menú ⋮.',
+        : 'En Chrome, abre el menú ⋮ y elige “Instalar aplicación” o “Agregar a la pantalla principal”.',
     );
   }
 }

@@ -193,6 +193,7 @@ td.muted { color: var(--muted); }
 .top12 { margin-top: 12px; }
 .top14 { margin-top: 14px; }
 .bottom14 { margin-bottom: 14px; }
+.bottom8 { margin-bottom: 8px; }
 .center { text-align: center; }
 .filters .count { margin-left: auto; }
 .modal-ico.c-red { background: var(--red-soft); color: var(--red); }
@@ -243,3 +244,11 @@ td.muted { color: var(--muted); }
   .main-content { margin: 0 !important; }
   .card { break-inside: avoid; }
 }
+
+/* Botones tipo píldora (descuentos, opciones rápidas) */
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill { min-height: 38px; padding: 6px 14px; border-radius: 999px; border: 1.5px solid var(--line-2); background: #fff; font-size: 14px; font-weight: 600; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.pill:hover { border-color: var(--primary-2); }
+.pill.on { border-color: var(--green); background: var(--green-soft); color: var(--green-ink); box-shadow: 0 0 0 3px rgba(31, 157, 99, .12); }
+.pill .pct { font-weight: 800; }
+s.old { color: var(--muted-2); font-weight: 500; font-size: .85em; margin-right: 6px; }
