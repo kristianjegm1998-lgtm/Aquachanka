@@ -1,0 +1,79 @@
+<header class="page-top">
+  <h1>Pagos</h1>
+  <div class="tools">
+    <input class="select" type="month" [ngModel]="month()" (ngModelChange)="$event && month.set($event)" aria-label="Mes de ingresos">
+    <button class="btn sm sec" type="button" (click)="exportExcel()" [disabled]="!rows().length"><app-icon name="download" />Exportar Excel</button>
+  </div>
+</header>
+
+<div class="page-body">
+  <section class="kpis">
+    <article class="card kpi"><div class="kpi-head"><span>Ingresos del mes</span><div class="kpi-ico green"><app-icon name="card" [size]="19" /></div></div><div class="n">{{ money(totals().ingresos) }}</div><small>{{ totals().pagosMes }} pagos en {{ monthLabel(month()) }}</small></article>
+    <article class="card kpi"><div class="kpi-head"><span>Pagos pendientes</span><div class="kpi-ico amber"><app-icon name="clock" [size]="19" /></div></div><div class="n">{{ totals().deudores }}</div><small>{{ money(totals().porCobrar) }} por cobrar</small></article>
+    <article class="card kpi"><div class="kpi-head"><span>Saldos vencidos</span><div class="kpi-ico red"><app-icon name="alert" [size]="19" /></div></div><div class="n">{{ totals().vencidas }}</div><small>Pasaron la fecha límite de 7 días</small></article>
+    <article class="card kpi"><div class="kpi-head"><span>Matrículas al día</span><div class="kpi-ico blue"><app-icon name="check" [size]="19" /></div></div><div class="n">{{ totals().alDia }}</div><small>Mensualidad pagada al 100 %</small></article>
+  </section>
+
+  <div class="filters">
+    <label class="search"><app-icon name="search" /><input type="search" placeholder="Buscar por alumno, DNI, apoderado o matrícula" [ngModel]="search()" (ngModelChange)="search.set($event)" aria-label="Buscar"></label>
+    <select class="select" [ngModel]="sede()" (ngModelChange)="sede.set($event)" aria-label="Sede"><option value="">Sede: Todas</option>@for (item of sedes; track item) {<option [value]="item">Sede: {{ item }}</option>}</select>
+    <select class="select" [ngModel]="filter()" (ngModelChange)="filter.set($event)" aria-label="Estado"><option value="SALDO">Con saldo pendiente</option><option value="PAGADO">Pagados</option><option value="">Todos</option></select>
+    <span class="count small muted">{{ rows().length }} matrículas</span>
+  </div>
+  @if (notice()) {<p class="notice ok" role="status"><app-icon name="check" />{{ notice() }}</p>}
+
+  <section class="card">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Alumno</th><th>Matrícula</th><th>Total</th><th>Pagado</th><th>Saldo</th><th>Fecha límite</th><th>Estado</th><th>Acciones</th></tr></thead>
+        <tbody>
+          @for (item of rows(); track item.alumnoId) {
+            <tr>
+              <td><div class="person"><span class="avatar sm" [class]="avatarClass(item.nombre)">{{ initials(item.nombre) }}</span><div><strong>{{ item.nombre }}</strong><small>{{ item.apoderadoNombre }}</small></div></div></td>
+              <td class="muted">{{ item.codigo || '—' }}<small class="block">{{ item.clase?.label }}</small></td>
+              <td>{{ money(item.montoTotal) }}</td>
+              <td>{{ money(item.pagado) }}</td>
+              <td [class.debt]="item.saldo > 0">{{ money(item.saldo) }}</td>
+              <td>{{ item.saldo > 0 ? dateDmy(item.fechaLimiteSaldo) : '—' }}</td>
+              <td><span class="chip" [class]="chips[item.chip].css">{{ chips[item.chip].label }}</span></td>
+              <td>
+                <div class="act">
+                  @if (item.saldo > 0) {
+                    <button class="btn xs" type="button" (click)="open(item)">Registrar pago</button>
+                    @if (whatsapp(item); as link) {<a class="btn xs green" [href]="link" target="_blank" rel="noopener" (click)="notified(item)" [title]="notices(item) ? 'Recordatorios enviados: ' + notices(item) : 'Recordar por WhatsApp'"><app-icon name="message" [size]="15" />{{ notices(item) ? 'Reenviar' : 'Recordar' }}</a>}
+                  } @else {
+                    <button class="btn xs sec" type="button" (click)="open(item)" [disabled]="true">Al día</button>
+                  }
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="8" class="empty">{{ academy.loading() ? 'Cargando pagos…' : 'No hay matrículas que coincidan con el filtro.' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+@if (paying(); as p) {
+  <div class="overlay" (click)="paying.set(null)"></div>
+  <form class="modal" role="dialog" aria-modal="true" aria-labelledby="payTitle" (ngSubmit)="save()" #payForm="ngForm">
+    <div class="modal-ico c-blue"><app-icon name="card" [size]="24" /></div>
+    <h2 id="payTitle">Registrar pago</h2>
+    <p class="small muted">{{ p.nombre }} · {{ p.codigo }} · saldo pendiente <b>{{ money(p.saldo) }}</b></p>
+    @if (p.pagos.length) {
+      <ul class="pay-history small">@for (item of p.pagos; track item.id) {<li>{{ dateDmy(item.fechaPago.slice(0, 10)) }} · {{ medioNombre(item.medioPago) }} · {{ money(item.monto) }}{{ item.nroComprobante ? ' · N.º ' + item.nroComprobante : '' }}</li>}</ul>
+    }
+    <label class="fld top14"><span>Monto (S/)</span><input type="number" name="monto" [(ngModel)]="amount" required min="0.01" [max]="p.saldo" step="0.01"></label>
+    <label class="fld"><span>Medio de pago</span>
+      <select name="medio" [(ngModel)]="medio" required><option value="" disabled>Seleccionar</option>@for (item of medios; track item.id) {<option [value]="item.id">{{ item.nombre }}</option>}</select>
+    </label>
+    <label class="fld"><span>N.º de comprobante u operación {{ medio === 'EFECTIVO' ? '(opcional)' : '' }}</span><input name="comprobante" [(ngModel)]="comprobante" [required]="medio !== 'EFECTIVO'"></label>
+    @if (error()) {<p class="notice error" role="alert">{{ error() }}</p>}
+    <div class="modal-actions">
+      <button class="btn sm sec" type="button" (click)="paying.set(null)">Cancelar</button>
+      <button class="btn sm" type="submit" [disabled]="payForm.invalid || saving()">{{ saving() ? 'Guardando…' : 'Registrar' }}</button>
+    </div>
+  </form>
+}

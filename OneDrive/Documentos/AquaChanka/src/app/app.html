@@ -1,27 +1,63 @@
-@if (auth.state() === 'loading') {
-  <section class="auth-screen"><div class="auth-card"><span class="brand-mark">A</span><h1>AquaChanka</h1><p>Verificando acceso…</p></div></section>
-} @else if (auth.state() === 'signedOut') {
-  <section class="auth-screen"><form class="auth-card" (ngSubmit)="login()"><span class="brand-mark">A</span><p class="eyebrow">CONTROL DE ACADEMIA</p><h1>Iniciar sesión</h1><p>Ingresa con tu cuenta autorizada.</p><label>Correo<input type="email" name="email" [(ngModel)]="email" required autocomplete="username"></label><label>Contraseña<input type="password" name="password" [(ngModel)]="password" required autocomplete="current-password"></label>@if (auth.message()) {<p class="auth-error" role="alert">{{ auth.message() }}</p>}<button type="submit">Entrar</button></form></section>
-} @else if (auth.state() === 'missingRole') {
-  <section class="auth-screen"><div class="auth-card"><span class="brand-mark">A</span><h1>Cuenta sin acceso</h1><p>La cuenta inició sesión, pero aún no tiene un rol activo en AquaChanka. Pide al administrador que complete tu perfil.</p><button type="button" (click)="logout()">Cerrar sesión</button></div></section>
-} @else if (auth.state() === 'error') {
-  <section class="auth-screen"><div class="auth-card"><span class="brand-mark">A</span><h1>No se pudo validar</h1><p>{{ auth.message() }}</p><button type="button" (click)="logout()">Volver a iniciar sesión</button></div></section>
+@if (auth.state() === 'ready') {
+  <div class="app-shell">
+    <header class="mobile-bar no-print">
+      <app-logo [size]="28" [textSize]="17" />
+      <button class="iconbtn" type="button" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()" aria-label="Abrir menú">
+        <app-icon [name]="menuOpen() ? 'close' : 'menu'" [size]="20" />
+      </button>
+    </header>
+    @if (menuOpen()) {<div class="menu-overlay no-print" (click)="menuOpen.set(false)"></div>}
+    <aside class="sidebar" [class.open]="menuOpen()">
+      <a class="side-logo" [routerLink]="auth.homeForRole()"><app-logo [size]="40" /></a>
+      <p class="side-caption">MENÚ</p>
+      <nav aria-label="Menú principal">
+        @for (item of nav(); track item.path) {
+          <a class="nav" [routerLink]="item.path" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: !!item.exact }">
+            <app-icon [name]="item.icon" [size]="19" />{{ item.label }}
+          </a>
+        }
+      </nav>
+      <div class="side-user">
+        <span class="avatar sm user-avatar">{{ userInitials() }}</span>
+        <div class="side-user-text"><strong>{{ auth.roleLabel() }}</strong><small>{{ auth.displayName() }}</small></div>
+        <button type="button" class="side-logout" (click)="logout()" title="Cerrar sesión" aria-label="Cerrar sesión"><app-icon name="logout" /></button>
+      </div>
+    </aside>
+    <main class="main-content">
+      <router-outlet />
+    </main>
+  </div>
 } @else {
-<div class="app-shell">
-  <aside class="sidebar">
-    <a class="brand" routerLink="/administracion"><span class="brand-mark">A</span><span><strong>AquaChanka</strong><small>Control de academia</small></span></a>
-    <p class="nav-caption">ESPACIOS DEL SISTEMA</p>
-    <nav aria-label="Espacios del sistema">
-      @if (auth.canAccess('/administracion')) {<a class="nav-link" routerLink="/administracion" routerLinkActive="active"><span class="nav-icon">▦</span>Administración</a>}
-      @if (auth.canAccess('/entrenador')) {<a class="nav-link" routerLink="/entrenador" routerLinkActive="active"><span class="nav-icon">✓</span>Entrenador</a>}
-      @if (auth.canAccess('/inscripcion')) {<a class="nav-link" routerLink="/inscripcion" routerLinkActive="active"><span class="nav-icon">＋</span>Inscripción</a>}
-    </nav>
-    <div class="sidebar-bottom"><div class="connection"><span class="connection-dot"></span><span><strong>Firebase</strong><small>{{ firebase.isConfigured ? 'Configuración lista' : 'Conexión pendiente' }}</small></span></div><p class="side-note">Inscripciones conectadas.<br>Asistencias en preparación.</p></div>
-  </aside>
-  <main class="main-content">
-    <header class="topbar"><div class="mobile-brand"><span class="brand-mark">A</span><strong>AquaChanka</strong></div><span class="breadcrumb">{{ auth.user()?.email }} <span>/</span> {{ auth.role() }}</span><button class="logout-button" type="button" (click)="logout()">Cerrar sesión</button></header>
-    <router-outlet />
-    <footer class="page-footer">AquaChanka <span>·</span> Sistema de control de matrículas y asistencias</footer>
-  </main>
-</div>
+  <section class="login">
+    <div class="login-hero">
+      <div class="login-hero-inner">
+        <app-logo [size]="64" [textSize]="22" />
+        <h1>Academia de Natación<br>AquaChanka</h1>
+        <p>Matrículas, pagos y asistencias en un solo lugar</p>
+      </div>
+    </div>
+    <div class="login-body">
+      @if (auth.state() === 'loading') {
+        <div class="card login-card"><h2>Verificando acceso…</h2><p class="muted small">Un momento, por favor.</p></div>
+      } @else if (auth.state() === 'signedOut') {
+        <form class="card login-card" (ngSubmit)="login()" #loginForm="ngForm">
+          <h2>Iniciar sesión</h2>
+          <label class="fld"><span>Correo electrónico</span>
+            <div class="input-icon"><app-icon name="user" /><input type="email" name="email" [(ngModel)]="email" required email autocomplete="username" placeholder="usuario@aquachanka.pe"></div>
+          </label>
+          <label class="fld"><span>Contraseña</span>
+            <div class="input-icon"><app-icon name="lock" /><input type="password" name="password" [(ngModel)]="password" required autocomplete="current-password" placeholder="••••••••"></div>
+          </label>
+          <div class="forgot"><button type="button" class="link-btn" (click)="auth.resetPassword(email)">¿Olvidaste tu contraseña?</button></div>
+          @if (auth.message()) {<p class="notice info" role="alert">{{ auth.message() }}</p>}
+          <button class="btn block" type="submit" [disabled]="loginForm.invalid || signingIn">{{ signingIn ? 'Ingresando…' : 'Ingresar' }}</button>
+        </form>
+        <p class="roles small muted">El sistema muestra las opciones según tu rol:<br><b>Administrador · Encargada de asistencias · Entrenador</b></p>
+      } @else if (auth.state() === 'missingRole') {
+        <div class="card login-card"><h2>Cuenta sin acceso</h2><p class="muted small">La cuenta inició sesión, pero aún no tiene un rol activo en AquaChanka. Pide al administrador que complete tu perfil.</p><button class="btn block" type="button" (click)="logout()">Cerrar sesión</button></div>
+      } @else {
+        <div class="card login-card"><h2>No se pudo validar</h2><p class="muted small">{{ auth.message() }}</p><button class="btn block" type="button" (click)="logout()">Volver a iniciar sesión</button></div>
+      }
+    </div>
+  </section>
 }

@@ -4,9 +4,9 @@
   "description": "Control de clases y asistencias de la Academia AquaChanka.",
   "lang": "es-PE",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#ffffff",
-  "theme_color": "#111111",
+  "orientation": "any",
+  "background_color": "#f3f7fa",
+  "theme_color": "#0b6e99",
   "scope": "/",
   "start_url": "/",
   "icons": [

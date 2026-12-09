@@ -25,51 +25,70 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Alumnos, apoderados y matrículas: administración completa; la encargada de
+    // asistencias puede consultarlos y corregir datos, cambiar de horario o dar de baja.
     match /alumnos/{alumnoId} {
-      allow read, write: if isAdmin();
+      allow read, update: if isAttendanceStaff();
+      allow create, delete: if isAdmin();
     }
     match /apoderados/{apoderadoId} {
-      allow read, write: if isAdmin();
+      allow read, update: if isAttendanceStaff();
+      allow create, delete: if isAdmin();
     }
     match /matriculas/{matriculaId} {
-      allow read, write: if isAdmin();
+      allow read, update: if isAttendanceStaff();
+      allow create, delete: if isAdmin();
     }
     match /pagos/{pagoId} {
-      allow read, write: if isAdmin();
+      allow read: if isAttendanceStaff();
+      allow create, update: if isAdmin() && request.resource.data.monto > 0;
+      allow delete: if false;
     }
     match /tarifas/{tarifaId} {
       allow read, write: if isAdmin();
     }
+    match /descuentos/{descuentoId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.autorizadoPor == request.auth.uid
+        && request.resource.data.porcentaje > 0 && request.resource.data.porcentaje < 100;
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
     match /clases/{claseId} {
-      allow read: if isAdmin() || (activeUser()
+      allow read: if isAttendanceStaff() || (activeUser()
         && userProfile().rol == 'ENTRENADOR'
         && resource.data.entrenadorId == request.auth.uid);
-      allow create, update, delete: if isAdmin();
+      allow create, delete: if isAdmin();
+      // La encargada solo actualiza el contador de cupo al cambiar o dar de baja a un alumno.
+      allow update: if isAdmin() || (isAttendanceStaff()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['inscritos']));
 
       match /lista/{alumnoId} {
-        allow read: if isAdmin() || (activeUser()
+        allow read: if isAttendanceStaff() || (activeUser()
           && userProfile().rol == 'ENTRENADOR'
           && get(/databases/$(database)/documents/clases/$(claseId)).data.entrenadorId == request.auth.uid);
-        allow create, update, delete: if isAdmin();
+        allow create, update: if isAttendanceStaff();
+        allow delete: if isAdmin();
       }
 
       match /asistencias/{asistenciaId} {
-        allow read: if isAdmin() || (activeUser()
+        allow read: if isAttendanceStaff() || (activeUser()
           && userProfile().rol == 'ENTRENADOR'
           && get(/databases/$(database)/documents/clases/$(claseId)).data.entrenadorId == request.auth.uid);
         allow create, update: if activeUser()
-          && (isAdmin() || (userProfile().rol == 'ENTRENADOR'
+          && (isAttendanceStaff() || (userProfile().rol == 'ENTRENADOR'
             && get(/databases/$(database)/documents/clases/$(claseId)).data.entrenadorId == request.auth.uid))
-          && request.resource.data.registradoPor == request.auth.uid;
+          && request.resource.data.registradoPor == request.auth.uid
+          && request.resource.data.estado in ['PRESENTE', 'TARDANZA', 'AUSENTE'];
         allow delete: if isAdmin();
       }
     }
     match /asistencias/{asistenciaId} {
-      allow read: if isAdmin() || (activeUser()
+      allow read: if isAttendanceStaff() || (activeUser()
         && userProfile().rol == 'ENTRENADOR'
         && get(/databases/$(database)/documents/clases/$(resource.data.claseId)).data.entrenadorId == request.auth.uid);
       allow create, update: if activeUser()
-        && (isAdmin() || (userProfile().rol == 'ENTRENADOR'
+        && (isAttendanceStaff() || (userProfile().rol == 'ENTRENADOR'
           && get(/databases/$(database)/documents/clases/$(request.resource.data.claseId)).data.entrenadorId == request.auth.uid))
         && request.resource.data.registradoPor == request.auth.uid;
       allow delete: if isAdmin();
@@ -80,8 +99,11 @@ service cloud.firestore {
     match /avisos/{avisoId} {
       allow read, write: if isAttendanceStaff();
     }
+    // Historial de cambios (trazabilidad): cualquier usuario activo registra sus
+    // propias acciones; nadie puede modificarlo ni borrarlo.
     match /historialCambios/{cambioId} {
-      allow read, create: if isAdmin();
+      allow read: if isAttendanceStaff();
+      allow create: if activeUser() && request.resource.data.usuarioId == request.auth.uid;
       allow update, delete: if false;
     }
 

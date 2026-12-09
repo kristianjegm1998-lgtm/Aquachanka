@@ -1,0 +1,68 @@
+<header class="page-top">
+  <h1>Reporte de asistencia <span class="print-only">· {{ monthLabel(month()) }} · {{ sede() || 'Todas las sedes' }}</span></h1>
+  <div class="tools">
+    <select class="select" [ngModel]="sede()" (ngModelChange)="sede.set($event)" aria-label="Sede"><option value="">Todas las sedes</option>@for (item of sedes; track item) {<option [value]="item">{{ item }}</option>}</select>
+    <input class="select" type="month" [ngModel]="month()" (ngModelChange)="setMonth($event)" aria-label="Mes">
+    <button class="btn sm sec" type="button" (click)="print()"><app-icon name="download" />PDF</button>
+    <button class="btn sm" type="button" (click)="exportExcel()"><app-icon name="download" />Excel</button>
+  </div>
+</header>
+
+<div class="page-body">
+  @if (academy.error()) {<p class="notice error">{{ academy.error() }}</p>}
+  <section class="kpis">
+    <article class="card kpi"><div class="kpi-head"><span>Asistencia promedio</span><div class="kpi-ico green"><app-icon name="checkSquare" [size]="19" /></div></div>
+      <div class="n">{{ summary().promedio === null ? '—' : summary().promedio + ' %' }}</div><small>Meta de la academia: {{ meta }} %</small></article>
+    <article class="card kpi"><div class="kpi-head"><span>Tardanzas registradas</span><div class="kpi-ico amber"><app-icon name="clock" [size]="19" /></div></div>
+      <div class="n">{{ summary().tardanzas }}</div><small>{{ summary().pctTardanzas }} % de las asistencias</small></article>
+    <article class="card kpi"><div class="kpi-head"><span>Alumnos con 3+ faltas seguidas</span><div class="kpi-ico red"><app-icon name="bell" [size]="19" /></div></div>
+      <div class="n">{{ summary().conAlerta }}</div><small>{{ summary().avisos }} avisos enviados por WhatsApp</small></article>
+    <article class="card kpi"><div class="kpi-head"><span>Registros de asistencia</span><div class="kpi-ico blue"><app-icon name="history" [size]="19" /></div></div>
+      <div class="n">{{ summary().total }}</div><small>{{ summary().ausencias }} ausencias en {{ monthLabel(month()) }}</small></article>
+  </section>
+
+  <div class="two">
+    <section class="card chart-card">
+      <h2>Asistencia por semana</h2>
+      @if (summary().total) {
+        <div class="chart" role="img" [attr.aria-label]="'Asistencia por semana de ' + monthLabel(month())">
+          @for (week of weeks(); track week.label) {
+            <div class="col" tabindex="0" [title]="week.label + ': ' + (week.pct === null ? 'sin registros' : week.pct + ' % (' + week.attended + ' de ' + week.total + ' registros)')">
+              <span class="val">{{ week.pct === null ? '—' : week.pct + ' %' }}</span>
+              <div class="track"><i [style.height.%]="week.pct ?? 0"></i></div>
+              <span class="lbl">{{ week.label }}</span>
+            </div>
+          }
+        </div>
+      } @else {
+        <p class="empty">No hay asistencias registradas en {{ monthLabel(month()) }}.</p>
+      }
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Asistencia por clase</h2></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Clase</th><th>Entrenador</th><th>Alumnos</th><th>Asistencia</th><th>Alertas</th></tr></thead>
+          <tbody>
+            @for (row of byClass(); track row.clase.id) {
+              <tr>
+                <td><strong>{{ row.clase.label }}</strong>@if (!sede()) {<small class="block muted">{{ row.clase.sedeNombre }}</small>}</td>
+                <td class="muted">Prof. {{ row.clase.entrenadorNombre }}</td>
+                <td>{{ row.clase.inscritos }}</td>
+                <td class="pct-cell">
+                  @if (row.pct !== null) {
+                    <div class="pct"><div class="bar"><i [class]="level(row.pct)" [style.width.%]="row.pct"></i></div><strong>{{ row.pct }} %</strong></div>
+                  } @else {<span class="muted small">Sin registros</span>}
+                </td>
+                <td><span class="chip" [class]="row.alertas ? 'c-red' : 'c-gray'">{{ row.alertas }}</span></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5" class="empty">No hay clases activas.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>

@@ -1,43 +1,111 @@
-<section class="page-heading"><div><p class="eyebrow">ESPACIO DE ADMINISTRACIÓN</p><h1>Control de la academia</h1><p class="subtitle">Inscritos, asistencias y seguimiento de faltas consecutivas.</p></div><a class="primary-button" routerLink="/inscripcion">＋ Nueva inscripción</a></section>
-<section class="panel class-admin-panel"><div class="panel-heading"><div><h2>Crear clase</h2><p>Asigna sede, nivel, horario y entrenador para habilitar la lista.</p></div><span class="rule-chip">{{ classOptions.length }} clases activas</span></div>
-  @if (classMessage) {<p class="notice" role="status">{{ classMessage }}</p>}
-  @if (!trainers.length) {<p class="class-help">Primero crea la cuenta del entrenador en Authentication y su perfil en <code>usuarios/{{ '{' }}UID{{ '}' }}</code> con <code>rol: ENTRENADOR</code> y <code>activo: true</code>.</p>}
-  <form class="class-admin-form" #classFormRef="ngForm" (ngSubmit)="createClass()">
-    <label>Sede<select name="sedeClase" [(ngModel)]="classForm.sedeNombre" required><option value="">Elegir sede</option><option>Sede principal</option><option>San Jerónimo</option><option>Andahuaylas</option></select></label>
-    <label>Nivel<select name="nivelClase" [(ngModel)]="classForm.nivelNombre" required><option value="">Elegir nivel</option><option>Inicial</option><option>Intermedio</option><option>Avanzado</option></select></label>
-    <label>Días de clase<select name="diasClase" [(ngModel)]="classForm.diasSemana" required multiple><option>Lunes</option><option>Martes</option><option>Miércoles</option><option>Jueves</option><option>Viernes</option><option>Sábado</option><option>Domingo</option></select><small>Mantén Ctrl para marcar varios.</small></label>
-    <label>Hora de inicio<input type="time" name="horaInicioClase" [(ngModel)]="classForm.horaInicio" required></label>
-    <label>Hora de fin<input type="time" name="horaFinClase" [(ngModel)]="classForm.horaFin" required></label>
-    <label>Entrenador<select name="entrenadorClase" [(ngModel)]="classForm.entrenadorId" required><option value="">Elegir entrenador</option>@for (trainer of trainers; track trainer.id) {<option [value]="trainer.id">{{ trainer.nombre }}</option>}</select></label>
-    <button class="row-action" type="submit" [disabled]="classFormRef.invalid || classSaving || !trainers.length">{{ classSaving ? 'Guardando…' : 'Crear clase' }}</button>
-  </form>
-</section>
-<section class="stats-grid" aria-label="Resumen"><article class="stat-card"><span>Alumnos activos</span><strong>{{ activeStudentCount }}</strong><small>En clases activas</small></article><article class="stat-card"><span>Asistencia registrada</span><strong>{{ attendancePercent }}%</strong><small>{{ attendanceRecords }} registros</small></article><article class="stat-card alert-card"><span>Alertas por faltas</span><strong>{{ alertCount }}</strong><small>3 faltas seguidas o un mes</small></article><article class="stat-card"><span>Apoderados contactados</span><strong>{{ contactedCount }}</strong><small>Llamada registrada</small></article></section>
-<section class="panel class-admin-panel"><div class="panel-heading"><div><h2>Tarifas oficiales</h2><p>Configura el precio real por sede, nivel y frecuencia semanal.</p></div><span class="rule-chip">{{ tariffs.length }} tarifas activas</span></div>
-  @if (tariffMessage) {<p class="notice" role="status">{{ tariffMessage }}</p>}
-  <form class="class-admin-form" #tariffFormRef="ngForm" (ngSubmit)="createTariff()">
-    <label>Sede<select name="sedeTarifa" [(ngModel)]="tariffForm.sedeNombre" required><option value="">Elegir sede</option><option>Sede principal</option><option>San Jerónimo</option><option>Andahuaylas</option></select></label>
-    <label>Nivel<select name="nivelTarifa" [(ngModel)]="tariffForm.nivelNombre" required><option value="">Elegir nivel</option><option>Inicial</option><option>Intermedio</option><option>Avanzado</option></select></label>
-    <label>Veces por semana<select name="frecuenciaTarifa" [(ngModel)]="tariffForm.frecuenciaSemanal" required><option [ngValue]="2">2 veces por semana</option><option [ngValue]="3">3 veces por semana</option><option [ngValue]="5">5 veces por semana</option></select></label>
-    <label>Clases incluidas<input type="number" name="cantidadTarifa" [(ngModel)]="tariffForm.cantidadClases" min="1" required></label>
-    <label>Precio total (S/)<input type="number" name="montoTarifa" [(ngModel)]="tariffForm.monto" min="0.01" step="0.01" required></label>
-    <label>Vigencia en días<input type="number" name="duracionTarifa" [(ngModel)]="tariffForm.duracionDias" min="1" required></label>
-    <label>Vigente desde<input type="date" name="vigenteDesdeTarifa" [(ngModel)]="tariffForm.vigenteDesde" required></label>
-    <button class="row-action" type="submit" [disabled]="tariffFormRef.invalid || tariffSaving">{{ tariffSaving ? 'Guardando…' : 'Guardar tarifa' }}</button>
-  </form>
-</section>
-<section class="panel follow-panel"><div class="panel-heading"><div><h2>Seguimiento de inasistencias</h2><p>Revisar cuando un alumno acumula 3 o más faltas consecutivas.</p></div><span class="rule-chip">3 faltas seguidas</span></div>
-  <div class="notice"><span class="notice-icon">!</span><span>Contacta al apoderado y registra aquí cuándo se realizó el seguimiento.</span></div>
-  <label class="search-box"><span>⌕</span><input type="search" placeholder="Buscar alumno o apoderado..." aria-label="Buscar seguimiento" [value]="search" (input)="search = $any($event.target).value" /></label>
-  <div class="table-wrap"><table><thead><tr><th>ALUMNO</th><th>CLASE</th><th>FALTAS SEGUIDAS</th><th>APODERADO</th><th>SEGUIMIENTO</th><th></th></tr></thead><tbody>
-    @for (item of visibleFollowUps; track item.alumnoId) {<tr><td><strong class="student-name">{{ item.nombre }}</strong></td><td>{{ item.clase }}</td><td><span class="absence-count">{{ followUpReason(item) }}</span></td><td><strong class="guardian">{{ item.apoderado }}</strong><small class="phone">{{ item.telefono || 'Sin teléfono registrado' }}</small></td><td><span class="follow-status" [class.done]="item.contactado"><i></i>{{ item.contactado ? 'Contactado' : 'Pendiente' }}</span></td><td><button class="row-action" type="button" [disabled]="item.contactado || contactingId === item.alumnoId" (click)="markContacted(item)">{{ contactingId === item.alumnoId ? 'Guardando…' : item.contactado ? 'Llamada registrada' : 'Registrar llamada' }}</button></td></tr>} @empty {<tr><td colspan="6" class="empty">No hay alertas que coincidan con la búsqueda.</td></tr>}
-  </tbody></table></div>
-</section>
-<section class="panel roster-panel"><div class="panel-heading"><div><h2>Alumnos en clases activas</h2><p>Listado conectado con los registros aprobados.</p></div><span class="rule-chip">{{ students.length }} alumnos</span></div>@for (student of students; track student.alumnoId) {<div class="roster-summary"><div class="roster-avatar">{{ student.nombre.charAt(0) }}</div><div><strong>{{ student.nombre }}</strong><small>{{ student.clase }} · Matrícula activa</small></div><span class="active-tag">Activo</span></div>} @empty {<p class="empty">Todavía no hay alumnos aprobados en clases activas.</p>}</section>
-<section class="panel roster-panel"><div class="panel-heading"><div><h2>Solicitudes de inscripción</h2><p>Selecciona una clase para aprobar y agregar al alumno a la lista oficial.</p></div><span class="rule-chip">{{ enrollments.length }} solicitudes</span></div>
-  @if (approvalMessage) {<p class="notice" role="status">{{ approvalMessage }}</p>}
-  @if (enrollmentLoading) {<p class="empty">Cargando solicitudes…</p>}
-  @else if (enrollmentError) {<p class="empty">{{ enrollmentError }}</p>}
-  @else if (enrollments.length) {<div class="table-wrap"><table><thead><tr><th>ALUMNO</th><th>DOCUMENTO</th><th>SEDE / NIVEL</th><th>INICIO</th><th>ESTADO</th><th>ACCIÓN</th></tr></thead><tbody>@for (item of enrollments; track item.id) {<tr><td><strong class="student-name">{{ item.alumno?.nombres }} {{ item.alumno?.apellidos }}</strong><small class="phone">Registrado {{ enrollmentDate(item.creadoEn) }}</small></td><td>{{ item.alumno?.dni }}</td><td>{{ item.solicitud?.sede }} · {{ item.solicitud?.nivel }}<small class="phone">{{ item.solicitud?.frecuencia }}</small></td><td>{{ item.solicitud?.fechaInicio }}</td><td><span class="follow-status" [class.done]="item.estado === 'APROBADA'">{{ item.estado }}</span></td><td>@if (item.estado === 'PENDIENTE_VALIDACION') {<select [name]="'clase-' + item.id" [(ngModel)]="item.claseSeleccionada"><option value="">Elegir clase activa</option>@for (classItem of classesFor(item); track classItem.id) {<option [value]="classItem.id">{{ classLabel(classItem) }}</option>}</select>@if (!classesFor(item).length) {<small class="phone">No hay clase activa con sede, nivel y frecuencia coincidentes.</small>}<select [name]="'tarifa-' + item.id" [(ngModel)]="item.tarifaSeleccionada"><option value="">Elegir tarifa vigente</option>@for (tariff of tariffsFor(item); track tariff.id) {<option [value]="tariff.id">{{ tariffLabel(tariff) }}</option>}</select>@if (!tariffsFor(item).length) {<small class="phone">Configura primero la tarifa oficial para esta combinación.</small>}@else {<small class="phone">Pago inicial mínimo: S/ {{ minimumPayment(tariffsFor(item)[0]) }}</small>}<button class="row-action" type="button" [disabled]="approvingId === item.id || !item.claseSeleccionada || !item.tarifaSeleccionada" (click)="approveEnrollment(item)">{{ approvingId === item.id ? 'Guardando…' : 'Aprobar matrícula' }}</button>}</td></tr>}</tbody></table></div>}
-  @else {<p class="empty">Aún no hay solicitudes guardadas en Firestore.</p>}
-</section>
+<header class="page-top">
+  <h1>Panel general</h1>
+  <div class="tools">
+    <label class="pick"><app-icon name="pin" [size]="16" />
+      <select class="select" [ngModel]="sede()" (ngModelChange)="sede.set($event)" aria-label="Sede"><option value="">Todas las sedes</option>@for (item of sedes; track item) {<option [value]="item">{{ item }}</option>}</select>
+    </label>
+    <label class="pick"><app-icon name="calendar" [size]="16" />
+      <input class="select" type="month" [ngModel]="month()" (ngModelChange)="setMonth($event)" aria-label="Mes">
+    </label>
+    @if (auth.role() === 'ADMINISTRADOR') {<a class="btn sm" routerLink="/inscripcion"><app-icon name="plus" />Nueva matrícula</a>}
+    <button class="iconbtn" type="button" (click)="scrollToAlerts()" title="Alertas de inasistencia" aria-label="Ver alertas de inasistencia"><app-icon name="bell" [size]="19" />@if (kpis().alertas) {<span class="dot">{{ kpis().alertas }}</span>}</button>
+  </div>
+</header>
+
+<div class="page-body">
+  @if (academy.error()) {<p class="notice error">{{ academy.error() }} <button class="link-btn" type="button" (click)="refresh()">Reintentar</button></p>}
+  @if (academy.loading() && !academy.snapshot()) {<p class="empty">Cargando información de la academia…</p>}
+
+  @if (requests().length) {
+    <section class="card card-pad requests">
+      <div><strong>{{ requests().length }} solicitud(es) pendiente(s) de la versión anterior</strong><p class="small muted">Complétalas con el nuevo registro de matrícula para asignar clase, tarifa y pago.</p></div>
+      <div class="req-list">@for (item of requests(); track item.id) {<a class="chip c-blue" routerLink="/inscripcion" [queryParams]="{ solicitud: item.id }">{{ item.nombre || item.dni }} · Completar</a>}</div>
+    </section>
+  }
+
+  <section class="kpis">
+    <article class="card kpi">
+      <div class="kpi-head"><span>Alumnos matriculados</span><div class="kpi-ico blue"><app-icon name="users" [size]="19" /></div></div>
+      <div class="n">{{ kpis().alumnos }}</div>
+      <small>{{ kpis().nuevos >= 0 ? '+' : '' }}{{ kpis().nuevos }} matrículas respecto a {{ kpis().prevName }}</small>
+    </article>
+    <article class="card kpi">
+      <div class="kpi-head"><span>Asistencia promedio</span><div class="kpi-ico green"><app-icon name="checkSquare" [size]="19" /></div></div>
+      <div class="n">{{ kpis().asistencia === null ? '—' : kpis().asistencia + ' %' }}</div>
+      <small>{{ monthLabel(month()) }} · {{ kpis().registros }} registros</small>
+    </article>
+    <article class="card kpi">
+      <div class="kpi-head"><span>Pagos pendientes</span><div class="kpi-ico amber"><app-icon name="card" [size]="19" /></div></div>
+      <div class="n">{{ kpis().deudores }}</div>
+      <small>{{ money(kpis().porCobrar) }} por cobrar</small>
+    </article>
+    <article class="card kpi">
+      <div class="kpi-head"><span>Alertas de inasistencia</span><div class="kpi-ico red"><app-icon name="bell" [size]="19" /></div></div>
+      <div class="n">{{ kpis().alertas }}</div>
+      <small>{{ kpis().avisos }} avisos enviados por WhatsApp</small>
+    </article>
+  </section>
+
+  <div class="two-cols">
+    <section class="card" id="alertas">
+      <div class="card-head">
+        <h2>Alertas de inasistencia</h2>
+        @if (alerts().length > 5) {<button class="link-btn" type="button" (click)="showAll.set(!showAll())">{{ showAll() ? 'Ver menos' : 'Ver todas' }}</button>}
+      </div>
+      @if (message()) {<p class="notice info mx" role="status">{{ message() }}</p>}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Alumno</th><th>Clase</th><th>Motivo</th><th>Estado</th><th>Seguimiento</th></tr></thead>
+          <tbody>
+            @for (alert of visibleAlerts(); track alert.id) {
+              <tr>
+                <td><div class="person"><span class="avatar sm" [class]="avatarClass(alert.student.nombre)">{{ initials(alert.student.nombre) }}</span><div><strong>{{ alert.student.nombre }}</strong><small>{{ alert.student.apoderadoNombre }}</small></div></div></td>
+                <td class="muted">{{ alert.student.clase?.label }}</td>
+                <td>{{ alert.motivo }}</td>
+                <td><span class="chip" [class]="alertStatus(alert).css">{{ alertStatus(alert).label }}</span></td>
+                <td>
+                  <div class="act">
+                    @if (whatsapp(alert); as link) {
+                      <a class="btn xs green" [href]="link" target="_blank" rel="noopener" (click)="notified(alert)" [class.disabled]="busyId() === alert.id"><app-icon name="message" [size]="15" />{{ alert.canal === 'WHATSAPP' ? 'Reenviar' : 'WhatsApp' }}</a>
+                    } @else {
+                      <span class="xsmall muted" title="Registra el celular del apoderado">Sin celular</span>
+                    }
+                    @if (!alert.atendida) {<button class="iconbtn sm" type="button" title="Registrar llamada" aria-label="Registrar llamada" [disabled]="busyId() === alert.id" (click)="called(alert)"><app-icon name="phone" [size]="15" /></button>}
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5" class="empty">No hay alumnos con 3 faltas seguidas ni más de un mes sin asistir.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card cupos">
+      <div class="card-head"><h2>Cupos por clase</h2>@if (fullClasses()) {<span class="chip c-red">{{ fullClasses() }} llena{{ fullClasses() === 1 ? '' : 's' }}</span>}</div>
+      <div class="cupo-list">
+        @for (item of classes(); track item.id) {
+          <div class="cupo">
+            <div class="row-between small"><span>{{ item.label }}@if (!sede()) { · {{ item.sedeNombre }}}</span><strong>{{ item.inscritos }}/{{ item.cupoMaximo ?? '∞' }}</strong></div>
+            <div class="bar"><i [class.full]="item.cupoMaximo !== null && item.inscritos >= item.cupoMaximo" [style.width.%]="occupancy(item.inscritos, item.cupoMaximo)"></i></div>
+          </div>
+        } @empty {
+          <p class="empty">No hay clases activas{{ sede() ? ' en ' + sede() : '' }}.</p>
+        }
+      </div>
+    </section>
+  </div>
+
+  <section class="card pay-month">
+    <h2>Pagos del mes</h2>
+    @if (payments().total) {
+      <div class="stack-bar" role="img" [attr.aria-label]="'Pagado ' + payments().pagado + ', adelanto ' + payments().adelanto + ', pendiente ' + payments().pendiente">
+        <i class="g" [style.width.%]="payments().pPagado"></i><i class="a" [style.width.%]="payments().pAdelanto"></i><i class="r" [style.width.%]="payments().pPendiente"></i>
+      </div>
+      <div class="legend small"><span><i class="g"></i>Pagado {{ payments().pagado }}</span><span><i class="a"></i>Adelanto {{ payments().adelanto }}</span><span><i class="r"></i>Pendiente {{ payments().pendiente }}</span></div>
+    } @else {
+      <p class="small muted">No hay matrículas iniciadas en {{ monthLabel(month()) }}.</p>
+    }
+  </section>
+</div>

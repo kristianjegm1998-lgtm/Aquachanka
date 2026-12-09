@@ -1,0 +1,9 @@
+:host { display: block; }
+.sub { font-size: 15px; font-weight: 700; margin: 4px 0 10px; }
+.hint { margin: -6px 0 14px; }
+.history { margin-top: 8px; }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; margin: 0 0 20px; }
+.facts .wide { grid-column: 1 / -1; }
+.facts dt { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .3px; }
+.facts dd { margin: 4px 0 0; font-size: 14px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.lh { line-height: 1.6; }
