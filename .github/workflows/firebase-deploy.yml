@@ -1,0 +1,41 @@
+# Publica AquaChanka en Firebase (Hosting + reglas de Firestore) cada vez que hay cambios en main.
+# Requiere el secreto FIREBASE_SERVICE_ACCOUNT (JSON de una cuenta de servicio con rol "Administrador de Firebase").
+name: Publicar en Firebase
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: firebase-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: OneDrive/Documentos/AquaChanka
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: OneDrive/Documentos/AquaChanka/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Compilar
+        run: npm run build
+
+      - name: Autenticar con Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+
+      - name: Publicar página y reglas
+        run: npx --yes firebase-tools@latest deploy --only hosting,firestore:rules --project aquachanka-a5056 --non-interactive

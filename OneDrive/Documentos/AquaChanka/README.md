@@ -31,8 +31,10 @@ El Service Worker guarda los archivos de la aplicación para abrirla más rápid
 2. En Authentication → Users, crea una cuenta para el administrador.
 3. Copia el UID de esa cuenta. En Firestore crea `usuarios/{UID}` usando exactamente el UID como ID del documento.
 4. Agrega al perfil campos como `activo: true`, `rol: "ADMINISTRADOR"`, `nombres`, `apellidos`, `dni` y `telefono`.
-5. En Authentication → Settings → Authorized domains, confirma que esté `aquachanka.web.app` (y `localhost` para desarrollo local).
-6. En esta carpeta ejecuta `npm run build` y despliega explícitamente: `npx firebase-tools deploy --only hosting,firestore:rules --project aquachanka`.
+5. En Authentication → Settings → Authorized domains, confirma que esté `aquachanka-a5056.web.app` (y `localhost` para desarrollo local).
+6. Publicación: cada cambio que llega a `main` en GitHub se compila y se publica solo (GitHub Actions, `.github/workflows/firebase-deploy.yml`), con la página y las reglas de Firestore. Necesita el secreto `FIREBASE_SERVICE_ACCOUNT` en GitHub. Para publicar a mano: `npm run build` y luego `npx firebase-tools deploy --only hosting,firestore:rules --project aquachanka-a5056`.
+
+Dirección de la página: https://aquachanka-a5056.web.app
 
 El perfil de rol se crea desde Firebase Console porque la app no permite que un usuario se otorgue permisos. Para añadir entrenadores, crea primero su usuario en Authentication y después su documento `usuarios/{UID}` con `rol: "ENTRENADOR"` y `activo: true`. Después usa Administración → Crear clase y Tarifas oficiales. Registra los precios reales por sede, nivel y frecuencia semanal. La aprobación requiere clase coincidente, tarifa vigente y pago inicial de al menos el 50%; crea alumno, apoderado, matrícula, pago y su lugar en `clases/{id}/lista`. La asistencia diaria se guarda en `clases/{id}/asistencias`. Nunca compartas contraseñas ni claves privadas. La configuración web de Angular identifica el proyecto; las reglas de Firestore controlan los permisos.
 
