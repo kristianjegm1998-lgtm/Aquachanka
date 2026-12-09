@@ -1,0 +1,134 @@
+<header class="page-top">
+  <h1>Alumnos matriculados</h1>
+  <div class="tools">
+    <button class="btn sm sec" type="button" (click)="exportExcel()" [disabled]="!filtered().length"><app-icon name="download" />Exportar Excel</button>
+    @if (auth.role() === 'ADMINISTRADOR') {<a class="btn sm" routerLink="/inscripcion"><app-icon name="plus" />Nueva matrícula</a>}
+  </div>
+</header>
+
+<div class="page-body">
+  <div class="filters">
+    <label class="search"><app-icon name="search" /><input type="search" placeholder="Buscar por nombre, DNI o apoderado" [ngModel]="search()" (ngModelChange)="search.set($event); page.set(1)" aria-label="Buscar"></label>
+    <select class="select" [ngModel]="sede()" (ngModelChange)="sede.set($event); page.set(1)" aria-label="Sede"><option value="">Sede: Todas</option>@for (item of sedes; track item) {<option [value]="item">Sede: {{ item }}</option>}</select>
+    <select class="select" [ngModel]="nivel()" (ngModelChange)="nivel.set($event); page.set(1)" aria-label="Nivel"><option value="">Nivel: Todos</option>@for (item of niveles; track item.nombre) {<option [value]="item.nombre">Nivel: {{ item.nombre }}</option>}</select>
+    <select class="select" [ngModel]="pago()" (ngModelChange)="pago.set($event); page.set(1)" aria-label="Estado de pago"><option value="">Estado de pago: Todos</option>@for (item of chipOptions; track item[0]) {<option [value]="item[0]">{{ item[1].label }}</option>}</select>
+    <span class="count small muted">{{ filtered().length }} alumnos</span>
+  </div>
+  @if (notice()) {<p class="notice ok" role="status"><app-icon name="check" />{{ notice() }}</p>}
+  @if (academy.error()) {<p class="notice error">{{ academy.error() }}</p>}
+
+  <section class="card">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Alumno</th><th>Apoderado</th><th>Sede</th><th>Nivel</th><th>Horario</th><th>Clases</th><th>Vence</th><th>Pago</th><th>Acciones</th></tr></thead>
+        <tbody>
+          @for (item of visible(); track item.alumnoId) {
+            <tr>
+              <td><div class="person"><span class="avatar sm" [class]="avatarClass(item.nombre)">{{ initials(item.nombre) }}</span><div><strong>{{ item.nombre }}</strong><small>DNI {{ item.dni || '—' }}</small></div></div></td>
+              <td class="muted">{{ item.apoderadoNombre }}</td>
+              <td>{{ item.sede }}</td>
+              <td><span class="chip c-blue">{{ item.nivel }}</span></td>
+              <td>{{ item.horario }}</td>
+              <td>{{ item.cantidadClases ? item.clasesUsadas + '/' + item.cantidadClases : '—' }}</td>
+              <td>{{ dateDm(item.fechaVencimiento) }}</td>
+              <td><span class="chip" [class]="chips[item.chip].css">{{ chips[item.chip].label }}</span></td>
+              <td>
+                <div class="act">
+                  <button class="iconbtn sm" type="button" title="Ver" aria-label="Ver alumno" (click)="openDrawer(item, 'view')"><app-icon name="eye" [size]="16" /></button>
+                  <button class="iconbtn sm" type="button" title="Editar" aria-label="Editar alumno" (click)="openDrawer(item, 'edit')"><app-icon name="edit" [size]="16" /></button>
+                  <button class="iconbtn sm danger" type="button" title="Dar de baja" aria-label="Dar de baja" (click)="openWithdraw(item)"><app-icon name="trash" [size]="16" /></button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="9" class="empty">{{ academy.loading() ? 'Cargando alumnos…' : 'No hay alumnos que coincidan con la búsqueda.' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <span>Mostrando {{ range().from }}–{{ range().to }} de {{ filtered().length }}</span>
+      @if (pages() > 1) {<div class="pages">@for (n of pageList(); track n) {<button type="button" [class.on]="n === page()" (click)="page.set(n)">{{ n }}</button>}</div>}
+    </div>
+  </section>
+</div>
+
+@if (drawer(); as d) {
+  <div class="overlay" (click)="drawer.set(null)"></div>
+  <aside class="drawer" role="dialog" aria-modal="true" [attr.aria-label]="d.mode === 'edit' ? 'Editar matrícula' : 'Datos del alumno'">
+    <div class="drawer-head">
+      <div><h2>{{ d.mode === 'edit' ? 'Editar matrícula' : 'Datos del alumno' }}</h2><p class="small muted">{{ d.student.codigo || 'Sin código' }} · {{ d.student.nombre }}</p></div>
+      <button class="iconbtn" type="button" (click)="drawer.set(null)" aria-label="Cerrar"><app-icon name="close" /></button>
+    </div>
+    <form class="drawer-body" #editForm="ngForm" id="editForm" (ngSubmit)="saveEdit(editForm)" novalidate>
+      @if (d.mode === 'edit') {
+        <h3 class="sub">Alumno</h3>
+        <div class="grid-2"><label class="fld"><span>Nombres</span><input name="nombres" [(ngModel)]="edit.nombres" required></label><label class="fld"><span>Apellidos</span><input name="apellidos" [(ngModel)]="edit.apellidos" required></label></div>
+        <label class="fld"><span>DNI</span><input name="dni" [(ngModel)]="edit.dni" required pattern="[0-9]{8}" maxlength="8" inputmode="numeric"></label>
+        @if (d.student.clase) {
+          <div class="grid-2">
+            <label class="fld"><span>Nivel</span><select name="nivel" [(ngModel)]="editNivel" (ngModelChange)="onNivelChange(d.student)">@for (item of niveles; track item.nombre) {<option [value]="item.nombre">{{ item.nombre }}</option>}</select></label>
+            <label class="fld"><span>Horario</span>
+              <select name="clase" [(ngModel)]="edit.claseId" required>
+                <option value="" disabled>Elegir horario</option>
+                @for (item of classesForEdit(d.student); track item.id) {<option [value]="item.id" [disabled]="spotsLabel(item, d.student) === 'sin cupo'">{{ item.horario }} · {{ item.sedeNombre }} ({{ spotsLabel(item, d.student) }})</option>}
+              </select>
+            </label>
+          </div>
+          <p class="xsmall muted hint">Solo se muestran horarios con la misma frecuencia del paquete pagado. El cambio libera el cupo anterior.</p>
+        }
+        <h3 class="sub">Apoderado</h3>
+        <div class="grid-2"><label class="fld"><span>Nombre completo</span><input name="apoderado" [(ngModel)]="edit.apoderadoNombre" required></label><label class="fld"><span>Celular</span><input name="celular" type="tel" [(ngModel)]="edit.apoderadoTelefono" required pattern="9[0-9]{8}" maxlength="9"></label></div>
+      } @else {
+        <dl class="facts">
+          <div><dt>DNI</dt><dd>{{ d.student.dni || '—' }}</dd></div>
+          <div><dt>Nacimiento</dt><dd>{{ dateDmy(d.student.fechaNacimiento) }}</dd></div>
+          <div class="wide"><dt>Dirección</dt><dd>{{ d.student.direccion || '—' }}</dd></div>
+          <div><dt>Clase</dt><dd>{{ d.student.clase?.label || '—' }} · {{ d.student.sede }}</dd></div>
+          <div><dt>Entrenador</dt><dd>{{ d.student.clase?.entrenadorNombre || '—' }}</dd></div>
+          <div><dt>Vigencia</dt><dd>{{ dateDmy(d.student.fechaInicio) }} al {{ dateDmy(d.student.fechaVencimiento) }}</dd></div>
+          <div><dt>Clases</dt><dd>{{ d.student.clasesUsadas }} de {{ d.student.cantidadClases || '—' }}</dd></div>
+          <div><dt>Pago</dt><dd>{{ money(d.student.pagado) }} de {{ money(d.student.montoTotal) }} <span class="chip" [class]="chips[d.student.chip].css">{{ chips[d.student.chip].label }}</span></dd></div>
+          <div><dt>Última asistencia</dt><dd>{{ dateDmy(d.student.ultimaAsistencia) }}</dd></div>
+          <div class="wide"><dt>Apoderado</dt><dd>{{ d.student.apoderadoNombre }} · DNI {{ d.student.apoderadoDni || '—' }} · {{ d.student.apoderadoTelefono || 'sin celular' }}{{ d.student.apoderadoCorreo ? ' · ' + d.student.apoderadoCorreo : '' }}</dd></div>
+        </dl>
+      }
+      <section class="history">
+        <h3><app-icon name="history" />Historial de cambios</h3>
+        @if (history() === null) {<p>Cargando…</p>}
+        @else {
+          @for (entry of history(); track $index) {<p>{{ historyDate(entry.fechaHora) }} — {{ entry.usuarioNombre }} {{ entry.descripcion }}</p>}
+          @empty {<p>Aún no hay cambios registrados.</p>}
+        }
+      </section>
+      @if (error()) {<p class="notice error top12" role="alert">{{ error() }}</p>}
+    </form>
+    <div class="drawer-foot">
+      @if (d.mode === 'edit') {
+        <button class="btn sm sec" type="button" (click)="drawer.set(null)">Cancelar</button>
+        <button class="btn sm" type="submit" form="editForm" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Guardar cambios' }}</button>
+      } @else {
+        <button class="btn sm sec" type="button" (click)="drawer.set(null)">Cerrar</button>
+        <button class="btn sm" type="button" (click)="openDrawer(d.student, 'edit')"><app-icon name="edit" />Editar</button>
+      }
+    </div>
+  </aside>
+}
+
+@if (withdrawing(); as w) {
+  <div class="overlay" (click)="withdrawing.set(null)"></div>
+  <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="withdrawTitle">
+    <div class="modal-ico c-red"><app-icon name="trash" [size]="24" /></div>
+    <h2 id="withdrawTitle">¿Dar de baja al alumno?</h2>
+    <p class="small muted lh">Se dará de baja a <b>{{ w.nombre }}</b> y su apoderado <b>{{ w.apoderadoNombre }}</b>.@if (w.clase) { Se liberará su cupo en <b>{{ w.clase.label }}</b>.} Sus datos no se borran: se conservan para el historial y los reportes.</p>
+    <label class="fld top14"><span>Motivo</span>
+      <select name="motivo" [(ngModel)]="motivoId" required><option value="" disabled>Seleccionar motivo</option>@for (item of motivos; track item.id) {<option [value]="item.id">{{ item.nombre }}</option>}</select>
+    </label>
+    <p class="notice soft xsmall"><app-icon name="history" [size]="16" />La acción quedará registrada en el historial de cambios.</p>
+    @if (error()) {<p class="notice error top12" role="alert">{{ error() }}</p>}
+    <div class="modal-actions">
+      <button class="btn sm sec" type="button" (click)="withdrawing.set(null)">Cancelar</button>
+      <button class="btn sm danger" type="button" [disabled]="!motivoId || saving()" (click)="confirmWithdraw()">{{ saving() ? 'Guardando…' : 'Dar de baja' }}</button>
+    </div>
+  </div>
+}

@@ -1,15 +1,137 @@
-<section class="page-heading"><div><p class="eyebrow">ESPACIO DEL ENTRENADOR</p><h1>Lista de asistencia</h1><p class="subtitle">Tus clases asignadas y alumnos aprobados.</p></div><span class="coach-badge">Entrenador</span></section>
-<section class="install-card panel"><div class="install-mark">A</div><div class="install-copy"><h2>Usa AquaChanka desde tu celular</h2><p>Instálala en la pantalla de inicio para abrir rápido la lista de tus clases.</p></div><button class="install-button" type="button" (click)="pwa.install()">{{ pwa.isInstalled() ? 'App instalada' : pwa.canInstall() ? 'Instalar app' : 'Cómo instalar' }}</button>@if (pwa.message()) {<p class="install-message" role="status">{{ pwa.message() }}</p>}</section>
-@if (error) {<p class="demo-note" role="alert">{{ error }}</p>}
-@if (loading && !classes.length) {<section class="class-picker panel"><p>Cargando tus clases…</p></section>}
-@else if (!classes.length) {<section class="class-picker panel"><h2>Aún no tienes clases asignadas</h2><p>El administrador debe crear una clase en Firestore con <code>activa: true</code> y <code>entrenadorId</code> igual a tu UID. Después podrá aprobar alumnos y agregarlos a esa clase.</p></section>}
-@else {
-  <section class="class-picker panel"><label for="class-select">CLASE ASIGNADA</label><select id="class-select" [(ngModel)]="selectedClassId" (ngModelChange)="loadRoster()">@for (classItem of classes; track classItem.id) {<option [value]="classItem.id">{{ classItem.nivelNombre }} · {{ classItem.sedeNombre }} · {{ classItem.diasSemana.join('/') }} {{ classItem.horaInicio }}</option>}</select><div class="class-meta"><span>{{ selectedClass?.diasSemana?.join(' / ') }} · {{ selectedClass?.horaInicio }}–{{ selectedClass?.horaFin }}</span><label class="date-picker">Fecha <input type="date" [(ngModel)]="sessionDate" name="sessionDate" (ngModelChange)="loadRoster()"></label><span>{{ roster.length }} alumnos matriculados</span></div></section>
-  <section class="attendance-panel panel"><div class="panel-heading"><div><h2>Alumnos matriculados</h2><p>Marca el estado de cada alumno al pasar lista.</p></div><span class="roster-count">{{ roster.length }} alumnos</span></div>
-    @if (loading) {<p class="empty">Cargando lista…</p>}
-    @else if (roster.length) {<div class="attendance-list"><div class="list-header"><span>ALUMNO</span><span>ASISTENCIA</span></div>
-      @for (student of roster; track student.id) {<div class="attendance-row"><div class="student-info"><span class="student-avatar">{{ student.nombre.charAt(0) }}</span><strong>{{ student.nombre }}</strong></div><div class="status-options"><button type="button" [class.selected-present]="student.estado === 'PRESENTE'" (click)="setStatus(student, 'PRESENTE')">Presente</button><button type="button" [class.selected-late]="student.estado === 'TARDANZA'" (click)="setStatus(student, 'TARDANZA')">Tardanza</button><button type="button" [class.selected-absent]="student.estado === 'AUSENTE'" (click)="setStatus(student, 'AUSENTE')">Ausente</button></div></div>}
-    </div><div class="list-summary"><span><i class="present-dot"></i>{{ presentCount }} presentes</span><span><i class="absent-dot"></i>{{ absentCount }} ausentes</span><span><i class="late-dot"></i>{{ lateCount }} tardanzas</span></div><div class="save-row"><span class="saved-message">{{ saved ? 'Asistencia guardada en Firestore.' : 'Revisa la lista antes de guardar.' }}</span><button class="save-button" type="button" [disabled]="saving" (click)="saveAttendance()">{{ saving ? 'Guardando…' : 'Guardar asistencia' }}</button></div>}
-    @else {<p class="empty">Esta clase todavía no tiene alumnos aprobados.</p>}
-  </section>
-}
+<div class="mobile-page">
+  @switch (step()) {
+    @case ('classes') {
+      <header class="hello">
+        <div><p class="muted">Hola,</p><h1>{{ greeting() }}</h1></div>
+        @if (auth.role() !== 'ENTRENADOR') {<a class="iconbtn" routerLink="/administracion" title="Ir al panel" aria-label="Ir al panel"><app-icon name="bell" [size]="19" /></a>}
+      </header>
+
+      <div class="week" role="group" aria-label="Elegir fecha">
+        <button type="button" class="week-nav" (click)="shiftWeek(-7)" aria-label="Semana anterior"><app-icon name="chevronLeft" /></button>
+        @for (day of week(); track day.value) {
+          <button type="button" class="day" [class.on]="day.value === date()" (click)="selectDate(day.value)" [attr.aria-pressed]="day.value === date()">
+            <span>{{ day.short }}</span><strong>{{ day.number }}</strong>
+          </button>
+        }
+        <button type="button" class="week-nav" (click)="shiftWeek(7)" aria-label="Semana siguiente"><app-icon name="chevronRight" /></button>
+      </div>
+
+      <label class="card sede-pick">
+        <app-icon name="pin" [size]="20" />
+        <span class="sr-only">Sede</span>
+        <select [ngModel]="sede()" (ngModelChange)="sede.set($event)" name="sede">
+          <option value="">Sede: todas mis sedes</option>
+          @for (item of sedes(); track item) {<option [value]="item">Sede: {{ item }}</option>}
+        </select>
+        <app-icon name="chevronRight" [size]="16" class="chev" />
+      </label>
+
+      <h2 class="list-title">{{ isToday() ? 'Mis clases de hoy' : 'Mis clases del ' + dateLabel() }}</h2>
+      @if (error()) {<p class="notice error" role="alert">{{ error() }}</p>}
+      @if (loading()) {
+        <p class="empty">Cargando tus clases…</p>
+      } @else if (!classes().length) {
+        <div class="card card-pad"><h3 class="strong">Aún no tienes clases asignadas</h3><p class="muted small top8">El administrador debe crear la clase en “Clases y cupos” y asignarte como entrenador.</p></div>
+      } @else {
+        @for (item of todaysClasses(); track item.id) {
+          <article class="card class-card">
+            <div class="row-between">
+              <span class="chip c-blue">{{ item.nivelNombre }} · {{ daysLabel(item) }}</span>
+              @if (status(item); as st) {<span class="chip" [class]="st.css">{{ st.label }}</span>}
+            </div>
+            <h3>{{ time12(item.horaInicio) }} – {{ time12(item.horaFin) }}</h3>
+            <p class="place"><app-icon name="pin" [size]="15" />{{ item.piscina || 'Sede ' + item.sedeNombre }}</p>
+            <div class="row-between occ"><span class="muted">Alumnos matriculados</span><strong>{{ item.inscritos }}{{ item.cupoMaximo ? ' / ' + item.cupoMaximo : '' }}</strong></div>
+            <div class="bar"><i [style.width.%]="occupancy(item)"></i></div>
+            <button type="button" class="btn block" [class.sec]="item.registrada" (click)="open(item)">
+              <app-icon [name]="item.registrada ? 'edit' : 'checkSquare'" />{{ item.registrada ? 'Corregir asistencia' : 'Tomar asistencia' }}
+            </button>
+          </article>
+        } @empty {
+          <div class="card card-pad"><p class="muted small">No tienes clases programadas este día{{ sede() ? ' en ' + sede() : '' }}. Elige otra fecha en la parte superior.</p></div>
+        }
+        @if (otherClasses() > 0 && todaysClasses().length) {<p class="muted xsmall center">Tienes {{ otherClasses() }} clase(s) más en otros días.</p>}
+      }
+
+      @if (!pwa.isInstalled()) {
+        <section class="card install no-print">
+          <div><strong>Usa AquaChanka desde tu celular</strong><p class="muted xsmall">Instálala en la pantalla de inicio para abrir tu lista más rápido.</p></div>
+          <button class="btn xs sec" type="button" (click)="pwa.install()">{{ pwa.canInstall() ? 'Instalar app' : 'Cómo instalar' }}</button>
+          @if (pwa.message()) {<p class="install-msg xsmall" role="status">{{ pwa.message() }}</p>}
+        </section>
+      }
+    }
+
+    @case ('mark') {
+      @if (selected(); as clase) {
+        <header class="mobile-top">
+          <button class="iconbtn" type="button" (click)="backToClasses()" aria-label="Volver a mis clases"><app-icon name="chevronLeft" [size]="20" /></button>
+          <div><h1>{{ clase.nivelNombre }} · {{ time12(clase.horaInicio) }}</h1><p>{{ dateLabel() }} · {{ clase.piscina || clase.sedeNombre }}</p></div>
+        </header>
+        <div class="card summary">
+          <div><span class="muted small">Registro de la clase</span><strong>{{ counts().marked }} de {{ rows().length }} alumnos marcados</strong></div>
+          <div class="summary-chips"><span class="chip c-green">P {{ counts().p }}</span><span class="chip c-amber">T {{ counts().t }}</span><span class="chip c-red">A {{ counts().a }}</span></div>
+        </div>
+        <div class="row-between legend">
+          <span class="muted xsmall">P = Presente · T = Tardanza · A = Ausente</span>
+          @if (pending() > 0 && rows().length) {<button type="button" class="link-btn xsmall" (click)="markAllPresent()">Marcar pendientes como presentes</button>}
+        </div>
+        @if (error()) {<p class="notice error" role="alert">{{ error() }}</p>}
+        @if (loading()) {
+          <p class="empty">Cargando lista…</p>
+        } @else {
+          <ul class="students">
+            @for (row of rows(); track row.alumnoId) {
+              <li>
+                <span class="avatar" [class]="avatarClass(row.nombre)">{{ initials(row.nombre) }}</span>
+                <div class="who">
+                  <strong>{{ row.nombre }}</strong>
+                  @if (tagLabel(row); as tag) {<span class="chip" [class]="tag.css">{{ tag.text }}</span>} @else {<small class="muted">{{ row.detalle }}</small>}
+                </div>
+                <div class="seg" role="group" [attr.aria-label]="'Asistencia de ' + row.nombre">
+                  <button type="button" [class.p]="row.estado === 'PRESENTE'" (click)="mark(row, 'PRESENTE')" title="Presente" [attr.aria-pressed]="row.estado === 'PRESENTE'">P</button>
+                  <button type="button" [class.t]="row.estado === 'TARDANZA'" (click)="mark(row, 'TARDANZA')" title="Tardanza" [attr.aria-pressed]="row.estado === 'TARDANZA'">T</button>
+                  <button type="button" [class.a]="row.estado === 'AUSENTE'" (click)="mark(row, 'AUSENTE')" title="Ausente" [attr.aria-pressed]="row.estado === 'AUSENTE'">A</button>
+                </div>
+              </li>
+            } @empty {
+              <li class="empty">Esta clase todavía no tiene alumnos matriculados.</li>
+            }
+          </ul>
+          @if (rows().length) {
+            @if (pending() > 0) {<p class="notice warn"><app-icon name="alert" />Faltan {{ pending() }} alumno{{ pending() === 1 ? '' : 's' }} por marcar para guardar.</p>}
+            <button type="button" class="btn block save" [disabled]="pending() > 0 || saving()" (click)="save()">{{ saving() ? 'Guardando…' : 'Guardar asistencia' }}</button>
+          }
+        }
+      }
+    }
+
+    @case ('done') {
+      @if (result(); as res) {
+        <div class="success-ico"><app-icon name="check" [size]="40" [stroke]="2.4" /></div>
+        <h1 class="done-title">Asistencia guardada</h1>
+        <p class="muted center">{{ selected()?.nivelNombre }} · {{ time12(selected()?.horaInicio ?? '') }} · {{ dateLabel() }}</p>
+        <div class="card totals">
+          <div><strong class="green">{{ res.presentes }}</strong><span>Presentes</span></div>
+          <div><strong class="amber">{{ res.tardanzas }}</strong><span>Tardanzas</span></div>
+          <div><strong class="red">{{ res.ausentes }}</strong><span>Ausentes</span></div>
+        </div>
+        @for (alert of res.alertas; track alert.nombre) {
+          <div class="alert-card">
+            <app-icon name="bell" [size]="20" />
+            <div>
+              <strong>Alerta de inasistencias</strong>
+              <p><b>{{ alert.nombre }}</b> acumula <b>{{ alert.faltas }} faltas consecutivas</b>. La alerta quedó registrada para que la administración avise a su apoderado por WhatsApp; puede recuperar sus clases dentro del mes vigente.</p>
+              <span class="chip c-green"><app-icon name="message" [size]="13" />Alerta enviada a administración</span>
+            </div>
+          </div>
+        }
+        @if (auth.canAccess('/administracion/reportes')) {
+          <a class="card link-row" routerLink="/administracion/reportes"><app-icon name="chart" [size]="20" /><span>Reporte de asistencia actualizado</span><app-icon name="chevronRight" [size]="16" /></a>
+        }
+        <button type="button" class="btn block sec" (click)="step.set('mark')">Corregir asistencia</button>
+        <button type="button" class="btn block top12" (click)="backToClasses()">Volver a mis clases</button>
+      }
+    }
+  }
+</div>

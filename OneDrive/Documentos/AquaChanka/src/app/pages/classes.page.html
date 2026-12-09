@@ -1,0 +1,142 @@
+<header class="page-top">
+  <h1>Clases y cupos</h1>
+  <div class="tools">
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" [class.on]="tab() === 'clases'" [attr.aria-selected]="tab() === 'clases'" (click)="setTab('clases')">Clases</button>
+      <button type="button" role="tab" [class.on]="tab() === 'tarifas'" [attr.aria-selected]="tab() === 'tarifas'" (click)="setTab('tarifas')">Tarifas</button>
+      <button type="button" role="tab" [class.on]="tab() === 'descuentos'" [attr.aria-selected]="tab() === 'descuentos'" (click)="setTab('descuentos')">Descuentos</button>
+    </div>
+  </div>
+</header>
+
+<div class="page-body">
+  @if (message(); as m) {<p class="notice" [class.ok]="m.ok" [class.error]="!m.ok" role="status">{{ m.text }}</p>}
+
+  @switch (tab()) {
+    @case ('clases') {
+      <div class="layout">
+        <section class="card">
+          <div class="card-head">
+            <div><h2>Clases activas</h2><p>Cupo por nivel: Aquakids 4 · Básico 8 · Intermedio 12 · Avanzado y Competitivo sin límite.</p></div>
+            <select class="select" [ngModel]="sedeFilter()" (ngModelChange)="sedeFilter.set($event)" aria-label="Sede"><option value="">Todas las sedes</option>@for (item of sedes; track item) {<option [value]="item">{{ item }}</option>}</select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Clase</th><th>Sede</th><th>Horario</th><th>Entrenador</th><th>Cupo</th></tr></thead>
+              <tbody>
+                @for (item of classes(); track item.id) {
+                  <tr>
+                    <td><span class="chip c-blue">{{ item.nivelNombre }}</span><small class="block muted">{{ item.piscina }}</small></td>
+                    <td>{{ item.sedeNombre }}</td>
+                    <td>{{ sortDays(item.diasSemana).join(', ') }}<small class="block muted">{{ time12(item.horaInicio) }} – {{ time12(item.horaFin) }}</small></td>
+                    <td class="muted">{{ item.entrenadorNombre }}</td>
+                    <td class="cupo-cell">
+                      <div class="row-between small"><span [class.full]="item.cupoMaximo !== null && item.inscritos >= item.cupoMaximo">{{ item.cupoMaximo !== null && item.inscritos >= item.cupoMaximo ? 'Llena' : item.cupoMaximo === null ? 'Sin límite' : 'Quedan ' + (item.cupoMaximo - item.inscritos) }}</span><strong>{{ item.inscritos }}/{{ item.cupoMaximo ?? '∞' }}</strong></div>
+                      <div class="bar"><i [class.full]="item.cupoMaximo !== null && item.inscritos >= item.cupoMaximo" [style.width.%]="occupancy(item.inscritos, item.cupoMaximo)"></i></div>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="5" class="empty">{{ academy.loading() ? 'Cargando clases…' : 'Aún no hay clases activas.' }}</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <form class="card card-pad" #classRef="ngForm" (ngSubmit)="createClass(classRef)">
+          <h2 class="form-title">Crear clase</h2>
+          <p class="small muted bottom14">Asigna sede, nivel, horario y entrenador para habilitar la lista.</p>
+          @if (!trainers().length && !academy.loading()) {<p class="notice warn bottom14">No hay entrenadores activos. Créalos en Firebase Authentication y en la colección <code>usuarios</code> con rol ENTRENADOR (ver “Usuarios y roles”).</p>}
+          <div class="grid-2">
+            <label class="fld"><span>Sede</span><select name="sede" [(ngModel)]="classForm.sedeNombre" required><option value="" disabled>Elegir</option>@for (item of sedes; track item) {<option [value]="item">{{ item }}</option>}</select></label>
+            <label class="fld"><span>Nivel</span><select name="nivel" [(ngModel)]="classForm.nivelNombre" required><option value="" disabled>Elegir</option>@for (item of niveles; track item.nombre) {<option [value]="item.nombre">{{ item.nombre }}</option>}</select>
+              @if (classForm.nivelNombre) {<small>Cupo máximo: {{ cupoPorNivel(classForm.nivelNombre) ?? 'sin límite' }}</small>}</label>
+          </div>
+          <div class="fld"><span>Días de clase (2 = 8 clases, 3 = 12 clases)</span>
+            <div class="days">@for (day of dias; track day) {<button type="button" [class.on]="classForm.diasSemana.includes(day)" (click)="toggleDay(day)" [attr.aria-pressed]="classForm.diasSemana.includes(day)">{{ day.slice(0, 3) }}</button>}</div>
+          </div>
+          <div class="grid-2">
+            <label class="fld"><span>Hora de inicio</span><input type="time" name="inicio" [(ngModel)]="classForm.horaInicio" required></label>
+            <label class="fld"><span>Hora de fin</span><input type="time" name="fin" [(ngModel)]="classForm.horaFin" required></label>
+          </div>
+          <label class="fld"><span>Piscina o espacio (opcional)</span><input name="piscina" [(ngModel)]="classForm.piscina" placeholder="Ej. Piscina Municipal · Carril 2"></label>
+          <label class="fld"><span>Entrenador</span><select name="entrenador" [(ngModel)]="classForm.entrenadorId" required><option value="" disabled>Elegir entrenador</option>@for (item of trainers(); track item.id) {<option [value]="item.id">{{ item.nombre }}</option>}</select></label>
+          <button class="btn sm block" type="submit" [disabled]="saving() || !trainers().length">{{ saving() ? 'Guardando…' : 'Crear clase' }}</button>
+        </form>
+      </div>
+    }
+
+    @case ('tarifas') {
+      <div class="layout">
+        <section class="card">
+          <div class="card-head"><div><h2>Tarifas oficiales</h2><p>El sistema usa la tarifa más reciente vigente a la fecha de inicio de la matrícula.</p></div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Sede</th><th>Nivel</th><th>Paquete</th><th>Precio</th><th>Vigencia</th><th>Desde</th></tr></thead>
+              <tbody>
+                @for (item of academy.snapshot()?.tariffs ?? []; track item.id) {
+                  <tr><td>{{ item.sedeNombre }}</td><td><span class="chip c-blue">{{ item.nivelNombre }}</span></td><td>{{ item.cantidadClases }} clases · {{ item.frecuenciaSemanal }}×/sem</td><td class="strong">{{ money(item.monto) }}</td><td>{{ item.duracionDias }} días</td><td>{{ dateDmy(item.vigenteDesde) }}</td></tr>
+                } @empty {
+                  <tr><td colspan="6" class="empty">Aún no hay tarifas. Regístralas para poder matricular.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <form class="card card-pad" #tariffRef="ngForm" (ngSubmit)="createTariff(tariffRef)">
+          <h2 class="form-title">Nueva tarifa</h2>
+          <p class="small muted bottom14">Precio real por sede, nivel y paquete mensual.</p>
+          <div class="grid-2">
+            <label class="fld"><span>Sede</span><select name="sede" [(ngModel)]="tariffForm.sedeNombre" required><option value="" disabled>Elegir</option>@for (item of sedes; track item) {<option [value]="item">{{ item }}</option>}</select></label>
+            <label class="fld"><span>Nivel</span><select name="nivel" [(ngModel)]="tariffForm.nivelNombre" required><option value="" disabled>Elegir</option>@for (item of niveles; track item.nombre) {<option [value]="item.nombre">{{ item.nombre }}</option>}</select></label>
+          </div>
+          <label class="fld"><span>Paquete</span><select name="paquete" [(ngModel)]="tariffForm.frecuenciaSemanal" required>@for (item of paquetes; track item.cantidadClases) {<option [ngValue]="item.frecuenciaSemanal">{{ item.cantidadClases }} clases · {{ item.frecuenciaSemanal }} veces por semana</option>}</select></label>
+          <div class="grid-2">
+            <label class="fld"><span>Precio (S/)</span><input type="number" name="monto" [(ngModel)]="tariffForm.monto" min="0.01" step="0.01" required></label>
+            <label class="fld"><span>Vigencia (días)</span><input type="number" name="duracion" [(ngModel)]="tariffForm.duracionDias" min="1" required></label>
+          </div>
+          <label class="fld"><span>Vigente desde</span><input type="date" name="desde" [(ngModel)]="tariffForm.vigenteDesde" required></label>
+          <button class="btn sm block" type="submit" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Guardar tarifa' }}</button>
+        </form>
+      </div>
+    }
+
+    @case ('descuentos') {
+      <div class="layout">
+        <section class="card">
+          <div class="card-head"><div><h2>Descuentos autorizados</h2><p>Se ofrecen al registrar la matrícula si la fecha de inicio está dentro de su vigencia.</p></div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Descuento</th><th>%</th><th>Vigencia</th><th>Autorizó</th><th></th></tr></thead>
+              <tbody>
+                @for (item of academy.snapshot()?.discounts ?? []; track item.id) {
+                  <tr>
+                    <td><strong>{{ item.nombre }}</strong><small class="block muted">{{ tipoNombre(item.tipo) }}</small></td>
+                    <td><span class="chip c-green">−{{ item.porcentaje }} %</span></td>
+                    <td>{{ dateDmy(item.vigenteDesde) }} {{ item.vigenteHasta ? '– ' + dateDmy(item.vigenteHasta) : 'en adelante' }}</td>
+                    <td class="muted">{{ item.autorizadoPorNombre }}</td>
+                    <td><button class="btn xs sec" type="button" (click)="deactivate(item.id)" [disabled]="saving()">Desactivar</button></td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="5" class="empty">No hay descuentos activos.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <form class="card card-pad" #discountRef="ngForm" (ngSubmit)="createDiscount(discountRef)">
+          <h2 class="form-title">Nuevo descuento</h2>
+          <p class="small muted bottom14">Queda registrado con tu usuario como autorización.</p>
+          <label class="fld"><span>Tipo</span><select name="tipo" [(ngModel)]="discountForm.tipo" required><option value="" disabled>Elegir</option>@for (item of tipos; track item.id) {<option [value]="item.id">{{ item.nombre }}</option>}</select></label>
+          <label class="fld"><span>Nombre visible</span><input name="nombre" [(ngModel)]="discountForm.nombre" required placeholder="Ej. Descuento por hermanos"></label>
+          <label class="fld"><span>Porcentaje</span><input type="number" name="porcentaje" [(ngModel)]="discountForm.porcentaje" min="1" max="99" required></label>
+          <div class="grid-2">
+            <label class="fld"><span>Desde</span><input type="date" name="desde" [(ngModel)]="discountForm.vigenteDesde" required></label>
+            <label class="fld"><span>Hasta (opcional)</span><input type="date" name="hasta" [(ngModel)]="discountForm.vigenteHasta"></label>
+          </div>
+          <button class="btn sm block" type="submit" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Autorizar descuento' }}</button>
+        </form>
+      </div>
+    }
+  }
+</div>

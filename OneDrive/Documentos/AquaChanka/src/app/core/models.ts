@@ -16,9 +16,12 @@ export interface PersonaDoc {
 
 export interface AlumnoDoc extends PersonaDoc {
   fechaNacimiento: string;
+  direccion: string;
   activo: boolean;
   apoderadoIds: string[];
-  creadoEn: string;
+  /** Autorización del tratamiento de datos personales (Ley N.º 29733). */
+  consentimientoDatos?: boolean;
+  consentimientoFecha?: string;
 }
 
 export interface ApoderadoDoc extends PersonaDoc {
@@ -32,16 +35,28 @@ export interface UsuarioDoc extends PersonaDoc {
 }
 
 export interface MatriculaDoc {
+  codigo: string;
   alumnoId: string;
+  apoderadoId: string;
   claseId: string;
   tarifaId: string;
+  sedeNombre: string;
+  nivelNombre: string;
+  frecuenciaSemanal: number;
   descuentoId?: string;
+  descuentoPorcentaje?: number;
+  montoBase: number;
+  montoDescuento: number;
   fechaInicio: string;
   fechaVencimiento: string;
   cantidadClases: number;
+  /** Se calcula con las asistencias (presente o tardanza) dentro de la vigencia. */
   clasesUsadas: number;
   montoTotal: number;
   estado: EnrollmentStatus;
+  motivoBaja?: string;
+  fechaBaja?: string;
+  registradoPor: string;
 }
 
 export interface TarifaDoc {
@@ -59,12 +74,18 @@ export interface TarifaDoc {
 
 export interface DescuentoDoc {
   tipo: DiscountType;
+  nombre: string;
   porcentaje: number;
+  vigenteDesde: string;
+  vigenteHasta?: string;
   autorizadoPor: string;
+  autorizadoPorNombre: string;
+  activo: boolean;
 }
 
 export interface PagoDoc {
-  matriculaId?: string;
+  matriculaId: string;
+  registradoPor?: string;
   fechaPago: string;
   monto: number;
   medioPago: PaymentMethod;
@@ -94,14 +115,33 @@ export interface NivelDoc {
 }
 
 export interface ClaseDoc {
-  sedeId: string;
-  piscinaId: string;
-  nivelId: string;
+  sedeNombre: string;
+  nivelNombre: string;
+  /** Piscina o espacio (por ejemplo "Piscina Municipal · Carril 2"). */
+  piscina?: string;
   entrenadorId: string;
-  diasSemana: number[];
+  entrenadorNombre?: string;
+  diasSemana: string[];
   horaInicio: string;
   horaFin: string;
+  /** null = sin límite fijo (Avanzado y Competitivo). */
+  cupoMaximo: number | null;
+  /** Contador de alumnos activos en `clases/{id}/lista`, usado para controlar el cupo. */
+  inscritos?: number;
   activa: boolean;
+}
+
+/** Documento de `clases/{id}/lista/{alumnoId}` (lo que ve el entrenador). */
+export interface ListaDoc {
+  alumnoId: string;
+  nombre: string;
+  matriculaId?: string;
+  nivelNombre?: string;
+  fechaInicio?: string;
+  fechaVencimiento?: string;
+  cantidadClases?: number;
+  esNuevo?: boolean;
+  activo: boolean;
 }
 
 export interface AsistenciaDoc {
@@ -140,10 +180,13 @@ export interface AvisoDoc {
 
 export interface HistorialCambioDoc {
   usuarioId: string;
+  usuarioNombre: string;
   fechaHora: string;
-  entidad: string;
+  entidad: 'alumno' | 'apoderado' | 'matricula' | 'pago' | 'asistencia';
   entidadId: string;
+  alumnoId?: string;
   campo: string;
   valorAnterior?: unknown;
   valorNuevo?: unknown;
+  descripcion: string;
 }
