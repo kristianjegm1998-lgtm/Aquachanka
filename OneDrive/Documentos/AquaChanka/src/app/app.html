@@ -29,35 +29,46 @@
   </div>
 } @else {
   <section class="login">
-    <div class="login-hero">
-      <div class="login-hero-inner">
-        <app-logo [size]="64" [textSize]="22" />
-        <h1>Academia de Natación<br>AquaChanka</h1>
-        <p>Matrículas, pagos y asistencias en un solo lugar</p>
+    <div class="login-cover">
+      <div class="cover-inner">
+        <app-logo [size]="72" [showText]="false" />
+        <p class="eyebrow">Academia de Natación</p>
+        <h1>AquaChanka</h1>
+        <p class="lead">Matrículas, pagos y asistencias en un solo lugar.</p>
+        <ul class="highlights">
+          <li><app-icon name="users" [size]="18" />Matrícula en 3 pasos</li>
+          <li><app-icon name="checkSquare" [size]="18" />Asistencia desde el celular</li>
+          <li><app-icon name="message" [size]="18" />Avisos al apoderado por WhatsApp</li>
+        </ul>
+        <p class="sedes"><app-icon name="pin" [size]="16" />{{ sedes.join(' · ') }}</p>
       </div>
     </div>
-    <div class="login-body">
+    <div class="login-panel">
       @if (auth.state() === 'loading') {
-        <div class="card login-card"><h2>Verificando acceso…</h2><p class="muted small">Un momento, por favor.</p></div>
+        <div class="login-card"><h2>Verificando acceso…</h2><p class="muted small">Un momento, por favor.</p></div>
       } @else if (auth.state() === 'signedOut') {
-        <form class="card login-card" (ngSubmit)="login()" #loginForm="ngForm">
-          <h2>Iniciar sesión</h2>
+        <form class="login-card" (ngSubmit)="login()" #loginForm="ngForm">
+          <h2>Bienvenido</h2>
+          <p class="muted small sub">Ingresa con tu correo y contraseña.</p>
           <label class="fld"><span>Correo electrónico</span>
             <div class="input-icon"><app-icon name="user" /><input type="email" name="email" [(ngModel)]="email" required email autocomplete="username" placeholder="usuario@aquachanka.pe"></div>
           </label>
           <label class="fld"><span>Contraseña</span>
-            <div class="input-icon"><app-icon name="lock" /><input type="password" name="password" [(ngModel)]="password" required autocomplete="current-password" placeholder="••••••••"></div>
+            <div class="input-icon"><app-icon name="lock" /><input [type]="showPassword() ? 'text' : 'password'" name="password" [(ngModel)]="password" required autocomplete="current-password" placeholder="••••••••">
+              <button type="button" class="eye" (click)="showPassword.set(!showPassword())" [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="showPassword()"><app-icon [name]="showPassword() ? 'eyeOff' : 'eye'" /></button>
+            </div>
           </label>
           <div class="forgot"><button type="button" class="link-btn" (click)="auth.resetPassword(email)">¿Olvidaste tu contraseña?</button></div>
           @if (auth.message()) {<p class="notice info" role="alert">{{ auth.message() }}</p>}
           <button class="btn block" type="submit" [disabled]="loginForm.invalid || signingIn">{{ signingIn ? 'Ingresando…' : 'Ingresar' }}</button>
+          <p class="roles small muted">El sistema muestra las opciones según tu rol:<br><b>Administrador · Encargada de asistencias · Entrenador</b></p>
         </form>
-        <p class="roles small muted">El sistema muestra las opciones según tu rol:<br><b>Administrador · Encargada de asistencias · Entrenador</b></p>
       } @else if (auth.state() === 'missingRole') {
-        <div class="card login-card"><h2>Cuenta sin acceso</h2><p class="muted small">La cuenta inició sesión, pero aún no tiene un rol activo en AquaChanka. Pide al administrador que complete tu perfil.</p><button class="btn block" type="button" (click)="logout()">Cerrar sesión</button></div>
+        <div class="login-card"><h2>Cuenta sin acceso</h2><p class="muted small sub">La cuenta inició sesión, pero aún no tiene un rol activo en AquaChanka. Pide al administrador que complete tu perfil.</p><button class="btn block" type="button" (click)="logout()">Cerrar sesión</button></div>
       } @else {
-        <div class="card login-card"><h2>No se pudo validar</h2><p class="muted small">{{ auth.message() }}</p><button class="btn block" type="button" (click)="logout()">Volver a iniciar sesión</button></div>
+        <div class="login-card"><h2>No se pudo validar</h2><p class="muted small sub">{{ auth.message() }}</p><button class="btn block" type="button" (click)="logout()">Volver a iniciar sesión</button></div>
       }
+      <p class="copy xsmall muted">© {{ year }} Academia de Natación AquaChanka</p>
     </div>
   </section>
 }

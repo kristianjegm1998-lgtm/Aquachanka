@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter } from 'rxjs';
 import { AuthService } from './core/auth.service';
 import { initials } from './core/utils';
+import { SEDES } from './core/catalog';
 import { IconComponent, IconName, LogoComponent } from './ui/icon.component';
 
 interface NavItem { path: string; label: string; icon: IconName; exact?: boolean }
@@ -30,6 +31,9 @@ export class App implements OnInit {
   protected email = '';
   protected password = '';
   protected signingIn = false;
+  protected readonly showPassword = signal(false);
+  protected readonly sedes = SEDES;
+  protected readonly year = new Date().getFullYear();
   protected readonly menuOpen = signal(false);
   protected readonly nav = computed(() => NAV
     .filter((item) => this.auth.canAccess(item.path))
