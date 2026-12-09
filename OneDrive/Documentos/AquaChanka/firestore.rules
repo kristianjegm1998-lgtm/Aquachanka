@@ -1,0 +1,92 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function userProfile() {
+      return signedIn()
+        ? get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data
+        : {};
+    }
+    function activeUser() { return signedIn() && userProfile().activo == true; }
+    function isAdmin() { return activeUser() && userProfile().rol == 'ADMINISTRADOR'; }
+    function isAttendanceStaff() {
+      return activeUser() && userProfile().rol in ['ADMINISTRADOR', 'ENCARGADO_ASISTENCIAS'];
+    }
+
+    match /usuarios/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      // Los roles se asignan desde Firebase Console, nunca desde la app cliente.
+      allow create, update, delete: if false;
+    }
+
+    match /inscripciones/{inscripcionId} {
+      allow read, create, update: if isAdmin();
+      allow delete: if false;
+    }
+
+    match /alumnos/{alumnoId} {
+      allow read, write: if isAdmin();
+    }
+    match /apoderados/{apoderadoId} {
+      allow read, write: if isAdmin();
+    }
+    match /matriculas/{matriculaId} {
+      allow read, write: if isAdmin();
+    }
+    match /pagos/{pagoId} {
+      allow read, write: if isAdmin();
+    }
+    match /tarifas/{tarifaId} {
+      allow read, write: if isAdmin();
+    }
+    match /clases/{claseId} {
+      allow read: if isAdmin() || (activeUser()
+        && userProfile().rol == 'ENTRENADOR'
+        && resource.data.entrenadorId == request.auth.uid);
+      allow create, update, delete: if isAdmin();
+
+      match /lista/{alumnoId} {
+        allow read: if isAdmin() || (activeUser()
+          && userProfile().rol == 'ENTRENADOR'
+          && get(/databases/$(database)/documents/clases/$(claseId)).data.entrenadorId == request.auth.uid);
+        allow create, update, delete: if isAdmin();
+      }
+
+      match /asistencias/{asistenciaId} {
+        allow read: if isAdmin() || (activeUser()
+          && userProfile().rol == 'ENTRENADOR'
+          && get(/databases/$(database)/documents/clases/$(claseId)).data.entrenadorId == request.auth.uid);
+        allow create, update: if activeUser()
+          && (isAdmin() || (userProfile().rol == 'ENTRENADOR'
+            && get(/databases/$(database)/documents/clases/$(claseId)).data.entrenadorId == request.auth.uid))
+          && request.resource.data.registradoPor == request.auth.uid;
+        allow delete: if isAdmin();
+      }
+    }
+    match /asistencias/{asistenciaId} {
+      allow read: if isAdmin() || (activeUser()
+        && userProfile().rol == 'ENTRENADOR'
+        && get(/databases/$(database)/documents/clases/$(resource.data.claseId)).data.entrenadorId == request.auth.uid);
+      allow create, update: if activeUser()
+        && (isAdmin() || (userProfile().rol == 'ENTRENADOR'
+          && get(/databases/$(database)/documents/clases/$(request.resource.data.claseId)).data.entrenadorId == request.auth.uid))
+        && request.resource.data.registradoPor == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+    match /alertas/{alertaId} {
+      allow read, write: if isAttendanceStaff();
+    }
+    match /avisos/{avisoId} {
+      allow read, write: if isAttendanceStaff();
+    }
+    match /historialCambios/{cambioId} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
